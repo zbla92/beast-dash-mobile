@@ -4,12 +4,15 @@ import { RichText } from 'app-bdtext'
 import { Text, View } from 'nitro-ui-renderer'
 import { dollars, type Outlook, type Spend, type SpendRange } from '../core/usage'
 import { Press } from './rows/parts'
-import { accountTint, weight } from './rows/tokens'
+import { accountTint, textScale, weight } from './rows/tokens'
 import { color, radius, space, type } from './theme'
 
 const CHART = 104
-const BAR = 8
-const MARK = 14
+const BAR = 6
+const MARK = 12
+const LABEL_WIDTH = 46
+const VALUE_WIDTH = 38
+const NOTE_WIDTH = 98
 const NUMBER = 34
 const FAINT = 0.28
 const RESTING = 0.6
@@ -29,15 +32,14 @@ export function LimitMeter({ label, value, pct, tint, note, outlook }: LimitData
   const early = outlook?.early ?? false
   const reach = outlook?.reach ?? null
   const mark = outlook?.mark ?? null
+  const runsOut = early && pct !== 100
+  const scale = textScale()
   return (
     <Accessible label={[label, value, outlook?.words, note].filter(Boolean).join(', ')} role="text">
-      <View layout={{ gap: 6 }}>
-        <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{label}</Text>
-          <RichText runs={[{ text: value, code: true, bold: true }]} size={type.mono.fontSize} lineHeight={type.mono.lineHeight} color={tint === color.cyan ? color.text : tint} isUserInteractionEnabled={false} />
-        </View>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 22 * scale }}>
+        <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ width: LABEL_WIDTH * scale }}>{label}</Text>
         {pct !== null && (
-          <View layout={{ height: MARK, justifyContent: 'center' }}>
+          <View layout={{ flex: 1, height: MARK, justifyContent: 'center' }}>
             <View style={{ background: color.panel2, cornerRadius: radius.pill }} layout={{ height: BAR, overflow: 'hidden' }}>
               {reach !== null && <View style={{ background: early ? color.amber : tint, opacity: FAINT }} layout={{ position: 'absolute', left: 0, top: 0, height: BAR, width: `${Math.min(100, reach)}%` }} />}
               <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ height: BAR, width: `${Math.min(100, Math.max(0, pct))}%` }} />
@@ -45,12 +47,12 @@ export function LimitMeter({ label, value, pct, tint, note, outlook }: LimitData
             {mark !== null && <View style={{ background: color.text }} layout={{ position: 'absolute', top: 0, left: `${mark}%`, marginLeft: -1, width: 2, height: MARK }} />}
           </View>
         )}
-        {(note || outlook?.words) && (
-          <View layout={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
-            <Text {...type.caption} fontWeight={weight(early ? 'semibold' : 'regular')} color={early ? (pct === 100 ? color.red : color.amber) : color.muted}>{outlook?.words ?? ''}</Text>
-            <Text {...type.caption} fontWeight={weight('regular')} color={color.dim}>{note}</Text>
-          </View>
-        )}
+        <View layout={{ width: pct === null ? undefined : VALUE_WIDTH * scale, alignItems: 'flex-end' }}>
+          <RichText runs={[{ text: value, code: true, bold: true }]} size={type.mono.fontSize} lineHeight={type.mono.lineHeight} color={tint === color.cyan ? color.text : tint} isUserInteractionEnabled={false} />
+        </View>
+        <View layout={{ flex: pct === null ? 1 : undefined, width: pct === null ? undefined : NOTE_WIDTH * scale, alignItems: 'flex-end' }}>
+          <Text {...type.caption} fontWeight={weight(runsOut ? 'semibold' : 'regular')} color={runsOut ? color.amber : color.dim} numberOfLines={1} iosRenderer="core-text">{runsOut ? outlook!.words.replace('Runs out', 'Out') : note}</Text>
+        </View>
       </View>
     </Accessible>
   )

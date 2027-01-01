@@ -9,8 +9,8 @@ import { LimitMeter, type LimitData } from './Usage'
 const DIM = 0.5
 const PULL = 0.25
 const FLING_SECONDS = 0.15
-const DOT = 8
-const DOT_TOUCH = 32
+const DOT = 6
+const DOT_TOUCH = 28
 
 export type AccountData = { account: string; name: string; plan: string; meters: LimitData[]; error: string; dim: boolean }
 export type LimitCardsData = { accounts: AccountData[]; page: number; setPage: (page: number) => void }
@@ -29,9 +29,9 @@ export function pageAfter(page: number, dx: number, velocity: number, width: num
 
 function Card({ account, name, plan, meters, error, dim }: AccountData) {
   return (
-    <View style={{ background: color.surface, borderColor: color.line, cornerRadius: radius.card, opacity: dim ? DIM : 1 }} layout={{ flexGrow: 1, borderWidth: 1, padding: space.lg, gap: space.md }}>
+    <View style={{ background: color.surface, borderColor: color.line, cornerRadius: radius.card, opacity: dim ? DIM : 1 }} layout={{ flexGrow: 1, borderWidth: 1, paddingHorizontal: 14, paddingVertical: space.md, gap: 6 }}>
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Text {...type.rowTitle} color={accountTint(account)} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{name}</Text>
+        <Text {...type.capsule} color={accountTint(account)} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{name}</Text>
         {plan ? <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">{plan}</Text> : null}
       </View>
       {meters.map((meter) => <LimitMeter key={meter.label} {...meter} />)}
@@ -88,7 +88,7 @@ export function LimitCards({ accounts, page, setPage }: LimitCardsData) {
     jump(x)
   }, [page, width])
   return (
-    <View layout={{ paddingTop: space.lg }}>
+    <View layout={{ paddingTop: space.md }}>
       <View ref={ref} gestureRecognizers={[pan]} layout={{ overflow: 'hidden' }}>
         <View ref={strip} layout={{ flexDirection: 'row', alignItems: 'stretch' }}>
           {accounts.map((one) => (

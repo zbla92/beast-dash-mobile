@@ -22,8 +22,8 @@ import { SpendCard, type LimitData, type SpendData } from './Usage'
 
 const BOTTOM_INSET = 150
 const WORKING_SHOWN = 5
-const TILE_HEIGHT = 74
-const NUMBER = 34
+const TILE_HEIGHT = 58
+const NUMBER = 26
 const DIM = 0.5
 
 const panel = { background: color.surface, borderColor: color.line, cornerRadius: radius.card }
@@ -84,12 +84,11 @@ const signInWords = ({ kind, waiting }: AccountCard, name: string) => {
 type Items = {
   signins: SignInData
   banner: { words: string; retry: () => void; browser?: () => void }
-  title: { host: string }
+  title: { waiting: number; working: number; done: number; lit: boolean }
   tiles: { connection: Connection }
   meters: { connection: Connection }
   section: { title: string }
   chat: ChatData
-  counts: { working: number; waiting: number; done: number; lit: boolean }
   all: { open: () => void }
   notice: NoticeData
   plans: { value: string; open: boolean; toggle: () => void }
@@ -126,7 +125,11 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   const projects = state?.projects ?? []
   const items: ListItem<Items>[] = []
   const banner = bannerOf(link, connection.retry, browser)
-  items.push({ type: 'title', key: 'title', data: { host: state?.host.hostname ?? '' } })
+  const chats = listOrder(sessions, projects)
+  const waiting = chats.filter((session) => needsYou(session.claude!))
+  const working = chats.filter(isWorking)
+  const done = chats.filter((session) => stateOf(session.claude!).tint === stateColor.done)
+  items.push({ type: 'title', key: 'title', data: { waiting: waiting.length, working: working.length, done: done.length, lit } })
   if (banner) items.push({ type: 'banner', key: 'banner', data: banner })
   const order = state?.host.accounts ?? []
   const accounts = Object.entries(state?.claude.limits ?? {})
@@ -137,12 +140,10 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
     items.push({ type: 'limits', key: 'limits', data: { accounts, page, setPage: (next) => showLimitsOf(accounts[next]!.account) } })
   }
 
-  const chats = listOrder(sessions, projects)
   const rows = (group: string, list: Session[]) =>
     list.forEach((session, i) =>
       items.push({ type: 'chat', key: `${group}:${session.name}`, data: chatData(session, projects, { link, savedAt, now, open, first: i === 0, last: i === list.length - 1 }) }),
     )
-  const waiting = chats.filter((session) => needsYou(session.claude!))
   const logins = accountCards(state).map((card) => ({
     account: card.account,
     words: signInWords(card, loginName(state!, card.account)),
@@ -153,21 +154,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
     if (logins.length > 0) items.push({ type: 'signins', key: 'signins', data: { rows: logins, open, signIn } })
     rows('needs', waiting)
   }
-  items.push({ type: 'tiles', key: 'tiles', data: { connection } })
-  items.push({ type: 'meters', key: 'meters', data: { connection } })
-  const spend = spendOf(state?.claude.usage, order, range)
-  if (spend) {
-    items.push({ type: 'section', key: 'section:spend', data: { title: 'Spent' } })
-    items.push({ type: 'spend', key: 'spend', data: { spend, range, names: spend.accounts.map(({ id }) => loginName(state!, id)), live: lit, setRange } })
-  }
-
-  const working = chats.filter(isWorking)
-  items.push({ type: 'section', key: 'section:claude', data: { title: 'Claude' } })
-  items.push({
-    type: 'counts',
-    key: 'counts',
-    data: { working: working.length, waiting: waiting.length, done: chats.filter((session) => stateOf(session.claude!).tint === stateColor.done).length, lit },
-  })
+  if (working.length > 0) items.push({ type: 'section', key: 'section:working', data: { title: 'Working' } })
   rows('working', working.slice(0, WORKING_SHOWN))
   items.push({ type: 'all', key: 'all', data: { open: openAll } })
 
@@ -193,6 +180,14 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
         },
       }),
     )
+  items.push({ type: 'section', key: 'section:computer', data: { title: state?.host.hostname || 'Computer' } })
+  items.push({ type: 'tiles', key: 'tiles', data: { connection } })
+  items.push({ type: 'meters', key: 'meters', data: { connection } })
+  const spend = spendOf(state?.claude.usage, order, range)
+  if (spend) {
+    items.push({ type: 'section', key: 'section:spend', data: { title: 'Spent' } })
+    items.push({ type: 'spend', key: 'spend', data: { spend, range, names: spend.accounts.map(({ id }) => loginName(state!, id)), live: lit, setRange } })
+  }
   return items
 }
 
@@ -235,7 +230,7 @@ function Tiles({ connection }: Items['tiles']) {
   const { cpu, gpu, load } = stats
   const degrees = (temp: number | null) => (temp === null ? null : `${Math.round(temp)}°`)
   return (
-    <View layout={{ paddingHorizontal: space.md, paddingTop: space.lg, gap: space.sm }}>
+    <View layout={{ paddingHorizontal: space.md, gap: space.sm }}>
       {dim && <Text {...type.sub} color={color.dim} layout={{ paddingHorizontal: space.xs }}>{`Last numbers from ${ageText(stats.ts, Math.max(now, stats.ts))} ago`}</Text>}
       <View layout={{ flexDirection: 'row', gap: space.sm }}>
         <Tile
@@ -283,7 +278,7 @@ function Meters({ connection }: Items['meters']) {
   const pct = mem.total > 0 ? (used / mem.total) * 100 : 0
   return (
     <View layout={{ paddingHorizontal: space.md, paddingTop: space.sm }}>
-      <View style={{ ...panel, opacity: isLit(link) ? 1 : DIM }} layout={{ borderWidth: 1, padding: space.lg, gap: space.md }}>
+      <View style={{ ...panel, opacity: isLit(link) ? 1 : DIM }} layout={{ borderWidth: 1, paddingHorizontal: 14, paddingVertical: space.md, gap: 6 }}>
         <Meter label="Memory" value={usedOf(used, mem.total)} pct={pct} tint={levelTint(pct, 75, 90)} />
         {disks?.map(diskMeter)}
         {battery && batteryMeter(battery)}
@@ -292,25 +287,27 @@ function Meters({ connection }: Items['meters']) {
   )
 }
 
-function Counts({ working, waiting, done, lit }: Items['counts']) {
-  const cells = [
-    { word: 'Working', count: working, tint: color.text },
-    { word: 'Waiting', count: waiting, tint: waiting > 0 ? color.amber : color.text },
-    { word: 'Done', count: done, tint: color.text },
-  ]
+function Title({ waiting, working, done, lit }: Items['title']) {
+  const counts = [
+    { words: `${waiting} ${waiting === 1 ? 'needs' : 'need'} you`, count: waiting, tint: color.amber },
+    { words: `${working} working`, count: working, tint: color.cyan },
+    { words: `${done} done`, count: done, tint: color.green },
+  ].filter(({ count }) => count > 0)
   return (
-    <View layout={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
-      <Accessible label={cells.map((cell) => `${cell.count} ${cell.word.toLowerCase()}`).join(', ')} role="text" style={{ cornerRadius: radius.card }}>
-        <View style={{ ...panel, opacity: lit ? 1 : DIM }} layout={{ borderWidth: 1, flexDirection: 'row', paddingVertical: space.md }}>
-          {cells.map((cell) => (
-            <View key={cell.word} layout={{ flex: 1, alignItems: 'center', gap: 2 }}>
-              <RichText runs={[{ text: String(cell.count), code: true, bold: true }]} size={type.title.fontSize} lineHeight={type.title.lineHeight} color={cell.tint} isUserInteractionEnabled={false} />
-              <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">{cell.word}</Text>
+    <Accessible label={['Mission Control', ...counts.map(({ words }) => words)].join(', ')} role="header">
+      <View layout={{ paddingHorizontal: space.lg, gap: space.xs }}>
+        <Text {...type.title} color={color.text}>Mission Control</Text>
+        <View style={{ opacity: lit ? 1 : DIM }} layout={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          {counts.length === 0 && <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">All quiet</Text>}
+          {counts.map(({ words, tint }) => (
+            <View key={tint} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ width: 6, height: 6 }} />
+              <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text">{words}</Text>
             </View>
           ))}
         </View>
-      </Accessible>
-    </View>
+      </View>
+    </Accessible>
   )
 }
 
@@ -329,19 +326,11 @@ function SignInRows({ rows, open, signIn }: SignInData) {
 const renderers: ListRenderers<Items> = {
   signins: ({ item }) => <SignInRows {...item.data} />,
   banner: ({ item }) => <Banner words={item.data.words} onRetry={item.data.retry} onBrowser={item.data.browser} />,
-  title: ({ item }) => (
-    <Accessible label={['Mission Control', item.data.host].filter(Boolean).join(', ')} role="header">
-      <View layout={{ paddingHorizontal: space.lg, gap: 2 }}>
-        <Text {...type.display} color={color.text}>Mission Control</Text>
-        {item.data.host ? <RichText runs={[{ text: item.data.host, code: true }]} size={type.mono.fontSize} lineHeight={type.mono.lineHeight} color={color.dim} isUserInteractionEnabled={false} /> : null}
-      </View>
-    </Accessible>
-  ),
+  title: ({ item }) => <Title {...item.data} />,
   tiles: ({ item }) => <Tiles {...item.data} />,
   meters: ({ item }) => <Meters {...item.data} />,
   section: ({ item }) => <SectionLabel title={item.data.title} />,
   chat: ({ item }) => <ChatRow {...item.data} />,
-  counts: ({ item }) => <Counts {...item.data} />,
   all: ({ item }) => (
     <View layout={{ paddingHorizontal: space.md, paddingTop: space.sm }}>
       <Group>
@@ -370,7 +359,7 @@ const same = (before: { data: object }, after: { data: object }) => JSON.stringi
 
 const createSource = () =>
   new ListDataSource<Items>({
-    isContentEqualByType: { banner: same, title: same, tiles: same, meters: same, section: same, chat: same, counts: same, all: same, notice: same, plans: same, plan: same, spend: same, limits: same, signins: same },
+    isContentEqualByType: { banner: same, title: same, tiles: same, meters: same, section: same, chat: same, all: same, notice: same, plans: same, plan: same, spend: same, limits: same, signins: same },
   })
 
 export function Overview({ connection, plans, server, onOpen, onPlan, onArchived, onSignIn, onAllChats }: {

@@ -137,15 +137,15 @@ const overview = (seen: Connection, shown: boolean) => (
 )
 
 describe('overview', () => {
-  it('puts the limits first, the chats that need you right under them, then the machine, the spending and the chats, with the plans in one row', () => {
+  it('puts the limits first, the chats that need you right under them, then the working chats, the plans in one row, the computer and the spending', () => {
     const types = itemsNow().map((item) => item.type)
     expect(types.slice(0, 3)).toEqual(['title', 'limits', 'section'])
     expect(itemsNow()[2]!.data).toEqual({ title: 'Needs you' })
     expect(types.indexOf('chat')).toBeLessThan(types.indexOf('tiles'))
-    expect(types.indexOf('counts')).toBeLessThan(types.indexOf('all'))
     expect(types.indexOf('meters')).toBeLessThan(types.indexOf('spend'))
-    expect(types.indexOf('spend')).toBeLessThan(types.indexOf('counts'))
-    expect(types.at(-1)).toBe('plans')
+    expect(types.indexOf('all')).toBeLessThan(types.indexOf('plans'))
+    expect(types.indexOf('plans')).toBeLessThan(types.indexOf('tiles'))
+    expect(types.at(-1)).toBe('spend')
     const limits = itemsNow().find((item) => item.type === 'limits')!.data as LimitCardsData
     expect(limits.accounts.map(({ account }) => account)).toEqual(['personal', 'work', 'codex'])
     expect(itemsNow(true).filter((item) => item.type === 'plan').map((item) => item.key)).toEqual(['plan:northwind-app/offline-orders', 'plan:atlas-api/webhooks'])

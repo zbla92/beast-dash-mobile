@@ -1,10 +1,12 @@
 import { Accessible } from 'app-bdchrome'
 import { Text, View } from 'nitro-ui-renderer'
+import { textScale, weight } from './rows/tokens'
 import { color, radius, space, type } from './theme'
 
 const COLUMNS = 45
 const COLUMN_MS = 4 * 2000
 const FAINT = 0.3
+const LABEL_WIDTH = 64
 
 export const levelTint = (value: number, warn: number, hot: number): string => (value > hot ? color.red : value > warn ? color.amber : color.cyan)
 
@@ -54,16 +56,13 @@ export function Columns({ times, values, tint, height }: { times: number[]; valu
   )
 }
 
-export function Meter({ label, value, pct, tint, note }: { label: string; value: string; pct: number | null; tint: string; note?: string }) {
+export function Meter({ label, value, pct, tint, note }: { label: string; value: string; pct: number; tint: string; note?: string }) {
   return (
     <Accessible label={[label, value, note].filter(Boolean).join(', ')} role="text">
-      <View layout={{ gap: 6 }}>
-        <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{label}</Text>
-          <Text {...type.sub} color={color.text} numberOfLines={1} iosRenderer="core-text">{value}</Text>
-        </View>
-        {pct !== null && <Bar pct={pct} tint={tint} />}
-        {note ? <Text {...type.caption} fontWeight="regular" color={color.dim}>{note}</Text> : null}
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 22 * textScale() }}>
+        <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ width: LABEL_WIDTH * textScale() }}>{label}</Text>
+        <View layout={{ flex: 1 }}><Bar pct={pct} tint={tint} /></View>
+        <Text {...type.caption} fontWeight={weight('regular')} color={color.text} numberOfLines={1} iosRenderer="core-text">{note ? `${value} · ${note}` : value}</Text>
       </View>
     </Accessible>
   )
