@@ -757,6 +757,7 @@ export interface LimitWindow {
   pct?: number | null;
   resetsAt?: number | null;
   reset?: boolean;
+  observedAt?: number;
   severity?: string | null;
   active?: boolean;
 }
