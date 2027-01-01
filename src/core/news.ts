@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010111,
+    date: '1 January 2027',
+    items: [
+      { title: 'A lost connection shows sooner', text: 'The app notices in 12 seconds that the connection is dead and connects again. Before, it could take 45.' },
+      { title: 'No second chat by mistake', text: 'When it is not sure that a new chat started, the button takes you back to the list to check.' },
+    ],
+  },
+  {
     build: 27010110,
     date: '1 January 2027',
     items: [
