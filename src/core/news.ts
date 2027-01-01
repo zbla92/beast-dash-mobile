@@ -8,6 +8,15 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010201,
+    date: '2 January 2027',
+    items: [
+      { title: 'Smoother while chats work', text: 'The screen you are on is drawn again only when something on it changes, so scrolling no longer skips.' },
+      { title: 'The same state everywhere', text: 'A chat that works shows the same state and time as on the dashboard.' },
+      { title: 'A repeated problem is one card', text: 'The card says how many times it was reported.' },
+    ],
+  },
+  {
     build: 27010112,
     date: '1 January 2027',
     items: [
