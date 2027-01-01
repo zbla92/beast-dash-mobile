@@ -9,7 +9,7 @@ import type { Updates } from '../core/updates'
 import type { Write } from '../core/outbox'
 import type { Plans as PlanStore } from '../core/plans'
 import { isLit } from './chatChrome'
-import { Chats } from './Chats'
+import { Chats, useWhileShown } from './Chats'
 import { Downloads } from './Downloads'
 import { Appear, BottomFade, DemoMark, Float, Icon, IconButton, LiveCapsule, NextCapsule, TopItems } from './kit'
 import type { IconName } from './icons'
@@ -104,11 +104,11 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
   const scene = useWindowScene()
   const tight = large || scene.windows[0]!.screen.size.width < NARROW_SCREEN
   const focused = useFocused()
-  const state = useSyncExternalStore(connection.subscribe, connection.state)
-  const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
-  const link = useSyncExternalStore(connection.subscribe, connection.link)
-  const savedAt = useSyncExternalStore(connection.subscribe, connection.savedAt)
-  const slow = useSyncExternalStore(connection.subscribe, connection.slow)
+  const projects = useWhileShown(focused, connection.subscribe, () => connection.state()?.projects)
+  const sessions = useWhileShown(focused, connection.subscribe, connection.sessions)
+  const link = useWhileShown(focused, connection.subscribe, connection.link)
+  const savedAt = useWhileShown(focused, connection.subscribe, connection.savedAt)
+  const slow = useWhileShown(focused, connection.subscribe, connection.slow)
   const updated = useSyncExternalStore(news.subscribe, news.unread) && !onLeaveDemo
   const update = useSyncExternalStore(updates.subscribe, updates.status).kind
   const [tab, setTab] = useState<HomeTab>(() => tabs.find((one) => one.key === kv.get(TAB_KEY))?.key ?? 'overview')
@@ -139,7 +139,7 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
     onBackTo(tab === 'overview' ? undefined : () => show('overview'))
   }, [tab])
 
-  const waiting = nextWaiting(sessions, state?.projects ?? [])
+  const waiting = nextWaiting(sessions, projects ?? [])
   const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) ? waiting.count : 0, downloads: 0 }
 
   const content: Record<HomeTab, () => ReactNode> = {

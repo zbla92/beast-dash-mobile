@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import { Accessible } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { List, ListDataSource, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
@@ -9,7 +9,7 @@ import type { Plans as PlanStore } from '../core/plans'
 import { accountCards, type AccountCard } from '../core/signin'
 import { outlookOf, spendOf, type SpendRange } from '../core/usage'
 import { isLit } from './chatChrome'
-import { ageText, bannerOf, chatData, ChatRow, type ChatData } from './Chats'
+import { ageText, bannerOf, chatData, ChatRow, useWhileShown, type ChatData } from './Chats'
 import { Banner, Group, GroupRow, SectionLabel, TITLE_INSET, useNow } from './kit'
 import { LimitCards, type AccountData, type LimitCardsData } from './LimitCards'
 import { Columns, levelTint, Meter } from './Meter'
@@ -191,12 +191,6 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   return items
 }
 
-function useWhileShown<T>(connection: Connection, read: () => T): T {
-  const shown = useContext(OverviewShown)
-  const subscribe = useCallback((fn: () => void) => (shown ? connection.subscribeStats(fn) : () => {}), [shown, connection])
-  return useSyncExternalStore(subscribe, read)
-}
-
 function Tile({ label, pct, detail, times, values, tint, dim }: { label: string; pct: number; detail: string; times: number[]; values: number[]; tint: string; dim: boolean }) {
   const value = `${Math.round(pct)}%`
   return (
@@ -218,11 +212,12 @@ function Tile({ label, pct, detail, times, values, tint, dim }: { label: string;
 }
 
 function Tiles({ connection }: Items['tiles']) {
-  const stats = useWhileShown(connection, connection.stats)
-  const history = useWhileShown(connection, connection.history)
-  const link = useSyncExternalStore(connection.subscribe, connection.link)
+  const shown = useContext(OverviewShown)
+  const stats = useWhileShown(shown, connection.subscribeStats, connection.stats)
+  const history = useWhileShown(shown, connection.subscribeStats, connection.history)
+  const link = useWhileShown(shown, connection.subscribe, connection.link)
   const dim = !isLit(link)
-  const now = useNow(5000, dim)
+  const now = useNow(5000, dim && shown)
   if (!stats) {
     const coming = isLit(link) || link === 'connecting'
     return <Notice words={coming ? 'Waiting for the numbers…' : 'No numbers without a connection'} busy={coming} />
@@ -270,8 +265,9 @@ function batteryMeter({ pct, ac, status, minsLeft }: BatteryStats) {
 }
 
 function Meters({ connection }: Items['meters']) {
-  const stats = useWhileShown(connection, connection.stats)
-  const link = useSyncExternalStore(connection.subscribe, connection.link)
+  const shown = useContext(OverviewShown)
+  const stats = useWhileShown(shown, connection.subscribeStats, connection.stats)
+  const link = useWhileShown(shown, connection.subscribe, connection.link)
   if (!stats) return <View />
   const { mem, disks, battery } = stats
   const used = mem.total - mem.available
@@ -373,20 +369,24 @@ export function Overview({ connection, plans, server, onOpen, onPlan, onArchived
   onAllChats: () => void
 }) {
   const safe = useSafeAreaInsets()
-  const state = useSyncExternalStore(connection.subscribe, connection.state)
-  const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
-  const link = useSyncExternalStore(connection.subscribe, connection.link)
-  const savedAt = useSyncExternalStore(connection.subscribe, connection.savedAt)
-  const list = useSyncExternalStore(plans.subscribe, plans.list)
-  const plansError = useSyncExternalStore(plans.subscribe, () => plans.error())
+  const shown = useContext(OverviewShown)
+  const projects = useWhileShown(shown, connection.subscribe, () => connection.state()?.projects)
+  const claude = useWhileShown(shown, connection.subscribe, () => connection.state()?.claude)
+  const host = useWhileShown(shown, connection.subscribe, () => connection.state()?.host)
+  const settings = useWhileShown(shown, connection.subscribe, () => connection.state()?.settings)
+  const sessions = useWhileShown(shown, connection.subscribe, connection.sessions)
+  const link = useWhileShown(shown, connection.subscribe, connection.link)
+  const savedAt = useWhileShown(shown, connection.subscribe, connection.savedAt)
+  const list = useWhileShown(shown, plans.subscribe, plans.list)
+  const plansError = useWhileShown(shown, plans.subscribe, () => plans.error())
   const [source] = useState(createSource)
   const [plansOpen, setPlansOpen] = useState(false)
   const [range, setRange] = useState<SpendRange>('week')
   const [limitsOf, showLimitsOf] = useState<string | null>(null)
-  const now = useNow(5000)
+  const now = useNow(5000, shown)
   const { closes, onScroll, open: openPlan, ...swipes } = useSwipes({
     items: list ?? [],
-    shown: useContext(OverviewShown),
+    shown,
     idOf: planIdOf,
     onOpen: onPlan,
     onRemove: async (plan) => {
@@ -401,7 +401,7 @@ export function Overview({ connection, plans, server, onOpen, onPlan, onArchived
       overviewItems({
         connection,
         link,
-        state,
+        state: connection.state(),
         sessions,
         savedAt,
         plans: list,
@@ -422,7 +422,7 @@ export function Overview({ connection, plans, server, onOpen, onPlan, onArchived
       }),
       closes(),
     )
-  })
+  }, [projects, claude, host, settings, sessions, link, savedAt, list, plansError, plansOpen, range, limitsOf, now, swipes.swiped, swipes.removals])
 
   return (
     <List

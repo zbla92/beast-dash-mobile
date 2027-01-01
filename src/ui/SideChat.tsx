@@ -29,6 +29,8 @@ const EMPTY = 'Ask a quick question. It runs in a copy of this chat.'
 const GONE = 'This side chat is gone. Your next question starts a new one.'
 const LIVE_SLACK = 3000
 const LOWEST_DETENT = 0.6
+const STILL_FRAMES = 30
+const STILL_MS = 250
 const android = Platform.OS === 'android'
 
 const homes = new WeakMap<Outbox, Map<string, string>>()
@@ -44,13 +46,23 @@ function useSheetBottom() {
     if (!android || !view) return
     const screen = scene.windows[0]!.screen.size.height
     let frame = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let last = -1
+    let still = 0
     const measure = () => {
       const { y, height } = view.getFrameInWindow()
-      setCovered(Math.round(Math.max(0, Math.min(screen * (1 - LOWEST_DETENT), y + height - screen) + windowBottom())))
-      frame = requestAnimationFrame(measure)
+      const next = Math.round(Math.max(0, Math.min(screen * (1 - LOWEST_DETENT), y + height - screen) + windowBottom()))
+      still = next === last ? still + 1 : 0
+      last = next
+      setCovered(next)
+      if (still < STILL_FRAMES) frame = requestAnimationFrame(measure)
+      else timer = setTimeout(measure, STILL_MS)
     }
     measure()
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
   }, [scene, view])
   return { ref: setView, bottom: android ? covered : safe.bottom + keyboard }
 }

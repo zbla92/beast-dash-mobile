@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Accessible, Spinner } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { List, ListDataSource, TapGestureRecognizer, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
@@ -260,22 +260,28 @@ const createSource = () =>
     isContentEqualByType: { banner: sameItem, title: sameItem, empty: sameItem, org: sameItem, chat: sameItem },
   })
 
+export function useWhileShown<T>(shown: boolean, subscribe: (fn: () => void) => () => void, read: () => T): T {
+  const gated = useCallback((fn: () => void) => (shown ? subscribe(fn) : () => {}), [shown, subscribe])
+  return useSyncExternalStore(gated, read)
+}
+
 export function Chats({ shown, connection, server, write, onOpen }: { shown: boolean; connection: Connection; server: Server; write: Write; onOpen: (name: string) => void }) {
   const safe = useSafeAreaInsets()
-  const state = useSyncExternalStore(connection.subscribe, connection.state)
-  const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
-  const link = useSyncExternalStore(connection.subscribe, connection.link)
-  const savedAt = useSyncExternalStore(connection.subscribe, connection.savedAt)
+  const projects = useWhileShown(shown, connection.subscribe, () => connection.state()?.projects)
+  const loaded = useWhileShown(shown, connection.subscribe, () => connection.state() !== null)
+  const sessions = useWhileShown(shown, connection.subscribe, connection.sessions)
+  const link = useWhileShown(shown, connection.subscribe, connection.link)
+  const savedAt = useWhileShown(shown, connection.subscribe, connection.savedAt)
   const [source] = useState(createSource)
-  const now = useNow(5000)
+  const now = useNow(5000, shown)
   const { closes, onScroll, ...swipes } = useSwipes({ items: sessions, shown, idOf: nameOf, onOpen, onRemove: ({ name }) => killChat(write, link, name) })
 
   useLayoutEffect(() => {
     source.replaceData(
       chatItems({
         sessions,
-        projects: state?.projects ?? [],
-        loaded: state !== null,
+        projects: projects ?? [],
+        loaded,
         link,
         savedAt,
         now,
@@ -285,7 +291,7 @@ export function Chats({ shown, connection, server, write, onOpen }: { shown: boo
       }),
       closes(),
     )
-  })
+  }, [sessions, projects, loaded, link, savedAt, now, swipes.swiped, swipes.removals])
 
   return (
     <List

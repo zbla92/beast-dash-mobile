@@ -340,8 +340,6 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
 }) {
   const safe = useSafeAreaInsets()
   const state = useSyncExternalStore(chat.subscribe, chat.state)
-  const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
-  const dash = useSyncExternalStore(connection.subscribe, connection.state)
   const slow = useSyncExternalStore(connection.subscribe, connection.slow)
   const plan = planOf(useSyncExternalStore(plans.subscribe, plans.list), name)
   const answered = useSyncExternalStore(plans.subscribe, () => (plan ? plans.answered(plan.id) : 0))
@@ -354,16 +352,37 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   const finding = useSyncExternalStore(finds.subscribe, finds.of) === name
   useEffect(() => () => finds.close(), [finds, name])
 
-  const session = sessions.find((s) => s.name === name)
-  const projects = dash?.projects ?? []
-  const codex = !!session && isCodex(dash, session)
+  const picked = useSyncExternalStore(connection.subscribe, () => {
+    const sessions = connection.sessions()
+    const dash = connection.state()
+    const session = sessions.find((s) => s.name === name)
+    const projects = dash?.projects ?? []
+    const card = signIn ? signInCard(dash, session) : null
+    return JSON.stringify({
+      gone: dash !== null && !session && connection.link() === 'live',
+      codex: !!session && isCodex(dash, session),
+      current: session ? chatName(session, projects).title : null,
+      next: nextWaiting(sessions, projects, name),
+      project: projects.find((one) => one.id === session?.project),
+      runs: runsOn(session),
+      ctx: session?.claude?.ctx,
+      sessionId: session?.claude?.sessionId,
+      run: { ...planRunOf(dash, sessions, plan, name, state.working), claude: undefined },
+      card,
+      login: card && loginName(dash!, card.account),
+      long: SHARED_CHAT.longChat(session?.claude),
+      allowed: !!side && side.sides.allowed(name),
+    })
+  })
+  const dash = useMemo(() => JSON.parse(picked), [picked])
+  const codex: boolean = dash.codex
   const live = useMemo(() => ({ codex, connected: state.link === 'live' }), [codex, state.link])
-  const removed = useRemoved(dash !== null && !session && connection.link() === 'live' && state.link !== 'live')
+  const removed = useRemoved(dash.gone && state.link !== 'live')
   const rows = useMemo(() => (removed ? removedRowsOf(state) : latest), [removed, state, latest])
   const [seen, setSeen] = useState<string | null>(null)
-  const current = session ? chatName(session, projects).title : null
+  const current: string | null = dash.current
   const title = current ?? seen ?? 'Chat'
-  const next = nextWaiting(sessions, projects, name)
+  const next: ReturnType<typeof nextWaiting> = dash.next
   const { banner, middle, chip, right, toEnd } = chromeOf({ state, removed, rows: rows.length, following, demo: !!onLeaveDemo, waiting: next.count })
 
   const findOpen = finding && !removed
@@ -384,10 +403,10 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
     Keyboard.dismiss()
     if (plan) onQuestions(plan.id)
   }
-  const run = planRunOf(dash, sessions, plan, name, state.working)
-  const card = signIn && !removed ? signInCard(dash, session) : null
-  const long = card || removed ? null : SHARED_CHAT.longChat(session?.claude)
-  const aside = side && !removed && side.sides.allowed(name) ? side : undefined
+  const run: ReturnType<typeof planRunOf> = dash.run
+  const card: ReturnType<typeof signInCard> = removed ? null : dash.card
+  const long: ReturnType<typeof SHARED_CHAT.longChat> = card || removed ? null : dash.long
+  const aside = !removed && dash.allowed ? side : undefined
   const openAside = (question: string) => {
     Keyboard.dismiss()
     aside?.open(question)
@@ -420,9 +439,9 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
           <IconButton icon="back" label="Back" onPress={onBack} />
           <TitleCapsule
             title={title}
-            project={projects.find((one) => one.id === session?.project)}
-            runs={runsOn(session)}
-            ctx={session?.claude?.ctx}
+            project={dash.project}
+            runs={dash.runs}
+            ctx={dash.ctx}
             link={shownLink(state)}
             savedAt={state.savedAt}
             slow={slow || state.slow}
@@ -483,14 +502,14 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
                   signIns={signIn!.signIns}
                   session={name}
                   card={card}
-                  name={loginName(dash!, card.account)}
+                  name={dash.login}
                   codex={codex}
                   onOpen={(account) => {
                     Keyboard.dismiss()
                     signIn!.open(account)
                   }}
                 />}
-                {long && <LongChatNotice key={`${name}:${session!.claude!.sessionId}`} api={api} outbox={outbox} session={name} card={long} link={connection.link} />}
+                {long && <LongChatNotice key={`${name}:${dash.sessionId}`} api={api} outbox={outbox} session={name} card={long} link={connection.link} />}
               </>}
             />
           )}
