@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010102,
+    date: '1 January 2027',
+    items: [
+      { title: 'Limits follow your work', text: 'The 5-hour and weekly numbers move while your chats are working, not only every 15 minutes, and your pace is worked out from the moment each number was read.' },
+    ],
+  },
+  {
     build: 27010101,
     date: '1 January 2027',
     items: [
