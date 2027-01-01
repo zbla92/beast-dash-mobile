@@ -122,6 +122,11 @@ declare namespace SHARED_CHAT {
 }
 
 declare const SHARED_CHAT: {
+  workOf(
+    live: { up?: boolean; stale?: boolean; state?: string | null; since?: number | null; turn?: { startedAt: number } | null } | null | undefined,
+    claude?: { state?: string | null; since?: number | null; mode?: string | null; hooked?: boolean } | null,
+    page?: { pending?: string | null; since?: number | null } | null,
+  ): { working: boolean; since: number | null };
   toolLook<T extends SHARED_CHAT.ToolCall>(t: T): SHARED_CHAT.ToolLook<T>;
   modelName(id: unknown): string | null;
   applyOps<T extends object>(state: T, ops: unknown): T;

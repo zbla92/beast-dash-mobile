@@ -287,9 +287,9 @@ export function createChat(name: string, parts: ChatParts): Chat {
       observe(turns, waiting, live.dropped, connection.link() === 'live' ? jobs : undefined, ahead);
       ahead = undefined;
     }
-    const working = live.up ? live.state === 'working' || !!live.turn : claude?.state === 'working' && !streams();
+    const { working, since } = SHARED_CHAT.workOf(live, claude);
     const known = ['live', 'stale'].includes(connection.link());
-    const remembered = known && link !== 'live' && claude?.state === 'working';
+    const remembered = known && link !== 'live' && working;
     return {
       name,
       link,
@@ -306,8 +306,8 @@ export function createChat(name: string, parts: ChatParts): Chat {
       live: liveAnswer(turns),
       working: link === 'live' && working,
       remembered,
-      since: (live.state === 'working' ? live.since : null) ?? live.turn?.startedAt ?? (streams() ? null : (claude?.since ?? null)),
-      background: known && !(link === 'live' && working) && !remembered ? backgroundOf(claude) : null,
+      since,
+      background: known && !working ? backgroundOf(claude) : null,
       tasks: link === 'live' && live.up ? tasksOf(live.tasks, live.stopTask, outbox.taskStops(name)) : NO_TASKS,
       toolRunning: link === 'live' && live.up && !!live.turn && toolsOf(live.turn.steps).some(tool => !tool.done),
       asks: asksOf(live.heard ? live.pending : pendingOf(claude?.ask), dash?.secrets, dash?.problems),

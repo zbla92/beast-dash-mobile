@@ -494,6 +494,14 @@ describe('a chat that was working', () => {
     await w.advance(50);
     expect(w.chat.state().slow).toBe(true);
   });
+
+  test('takes the time from its record while its own stream is down', async () => {
+    const w = world();
+    w.session.claude = { ...working, since: START - 5_000 } as Session['claude'];
+    w.setLink('stale');
+    w.chat.open();
+    expect(w.chat.state()).toMatchObject({ remembered: true, since: START - 5_000 });
+  });
 });
 
 describe('/clear', () => {
