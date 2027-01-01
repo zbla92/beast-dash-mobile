@@ -8,6 +8,15 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010112,
+    date: '1 January 2027',
+    items: [
+      { title: 'Not delivered, with Send again', text: 'A message Claude never took in stays in the chat with a button to send it again. Before, it vanished.' },
+      { title: 'Quiet for the chat you are reading', text: 'The phone no longer rings for a chat while its link, plan or questions are open over it.' },
+      { title: 'A tap on a notification keeps your place', text: 'When that chat is already open, it stays as it is, with what you were typing.' },
+    ],
+  },
+  {
     build: 27010111,
     date: '1 January 2027',
     items: [
