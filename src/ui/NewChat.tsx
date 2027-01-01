@@ -57,6 +57,7 @@ export function NewChat({ connection, creator, onOpen }: {
   const found = findProjects(projects, query, devRoot)
   const searching = query.trim() !== ''
   const live = link === 'live'
+  const unsure = failure?.reason === 'unconfirmed'
 
   const start = () => {
     if (!choice || busy) return
@@ -149,15 +150,15 @@ export function NewChat({ connection, creator, onOpen }: {
         <BottomFade />
         <View layout={{ position: 'absolute', left: safe.left + space.md, right: safe.right + space.md, bottom: space.sm, gap: space.sm }}>
           {failure && (
-            <Text {...type.sub} color={failure.reason === 'unconfirmed' ? color.amber : color.red} layout={{ paddingHorizontal: space.xs }}>{failure.error}</Text>
+            <Text {...type.sub} color={unsure ? color.amber : color.red} layout={{ paddingHorizontal: space.xs }}>{failure.error}</Text>
           )}
           <PillButton
-            title={failure ? 'Try again' : project ? `Start in ${projectName(project, projects, devRoot)}` : 'Start without a project'}
+            title={unsure ? 'Back to the list' : failure ? 'Try again' : project ? `Start in ${projectName(project, projects, devRoot)}` : 'Start without a project'}
             kind="primary"
             size={56}
             busy={busy && 'Opening…'}
-            disabled={!live || !choice}
-            onPress={start}
+            disabled={!unsure && (!live || !choice)}
+            onPress={unsure ? () => navigation.goBack() : start}
           />
         </View>
       </View>

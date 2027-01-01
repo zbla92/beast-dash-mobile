@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createApi } from '../src/core/api';
 import { MAX_CHATS, createCache } from '../src/core/cache';
-import { ANSWER_TIMEOUT, EVENTS_SILENCE, LINGER, LIVE_SILENCE, NotSecureError, addressOf, follow, pair, type FollowStatus } from '../src/core/client';
+import { ANSWER_TIMEOUT, EVENTS_SILENCE, LINGER, LIVE_SILENCE, NotSecureError, STATS_SILENCE, addressOf, follow, pair, type FollowStatus } from '../src/core/client';
 import { SAVE_EVERY, SLOW_AFTER, createConnection } from '../src/core/connection';
 import type { DashState, HttpRequest, HttpResponse, Phase, Ports, Server } from '../src/core/contract';
 import { PatchError, applyOps } from '../src/core/patch';
@@ -482,6 +482,24 @@ describe('connection', () => {
     expect(world.streams).toHaveLength(2);
   });
 
+  test('after its first stats a silent stream is dead after 12 s, and a new one gets 45 s again', async () => {
+    const { world, connection } = await connected();
+    await world.stream().send(frame('stats', { cpu: 1 }));
+    await world.pass(STATS_SILENCE - 1);
+    await world.stream().send(frame('ping', 1));
+    await world.pass(STATS_SILENCE - 1);
+    expect(connection.link()).toBe('live');
+    const silent = world.stream();
+    await world.pass(1);
+    expect(connection.link()).toBe('stale');
+    expect(silent.aborted).toBe(true);
+    await world.pass(1000);
+    await world.stream().send(frame('state', dash(6, session('one'))));
+    await world.pass(EVENTS_SILENCE - 1);
+    expect(connection.link()).toBe('live');
+    expect(world.streams).toHaveLength(2);
+  });
+
   test('a late event of a dead stream changes nothing', async () => {
     const { world, ports } = fake();
     const chunks = Promise.withResolvers<Uint8Array>();
@@ -776,7 +794,7 @@ describe('connection', () => {
     const first = await connected();
     const numbers = { ts: 7, cpu: { pct: 12 }, mem: { total: 2 }, net: {}, hogs: [{ pid: 1 }] };
     await first.world.stream().send(frame('stats', numbers));
-    await first.world.pass(SAVE_EVERY);
+    first.world.freeze(SAVE_EVERY);
     await first.world.stream().send(setState(5, 'working'));
     first.connection.stop();
     const { world, ports } = fake();

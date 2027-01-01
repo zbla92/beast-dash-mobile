@@ -1,6 +1,6 @@
 import { createApi } from './api';
 import { createCache } from './cache';
-import { EVENTS_SILENCE, checkVersion, follow, type FollowStatus, type Verdict } from './client';
+import { EVENTS_SILENCE, STATS_SILENCE, checkVersion, follow, type FollowStatus, type Verdict } from './client';
 import type { Connection, DashState, PlanEvent, Ports, Session, Stats, StatsHistory } from './contract';
 import { applyOps } from './patch';
 import type { SseEvent } from './sse';
@@ -96,6 +96,7 @@ export function createConnection(ports: Ports): Connection {
 
   const follower = follow(ports, {
     silence: EVENTS_SILENCE,
+    beat: { name: 'stats', silence: STATS_SILENCE },
     async open(signal) {
       const server = await ports.secrets.read();
       if (signal.aborted) throw new Error('Aborted');

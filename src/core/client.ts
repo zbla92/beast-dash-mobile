@@ -5,6 +5,7 @@ import type { HttpResponse, Pair, PairError, PairErrorCode, Phase, Ports, Server
 import { SseParser, type SseEvent } from './sse';
 
 export const EVENTS_SILENCE = 45_000;
+export const STATS_SILENCE = 12_000;
 export const LIVE_SILENCE = 40_000;
 export const ANSWER_TIMEOUT = 15_000;
 export const LINGER = 5_000;
@@ -22,6 +23,7 @@ export type Verdict = 'ok' | 'live' | 'reconnect';
 
 export interface FollowOptions {
   silence: number;
+  beat?: { name: string; silence: number };
   open(signal: AbortSignal): Promise<HttpResponse | Halt>;
   onEvent(event: SseEvent): Verdict;
   onStatus(status: FollowStatus): void;
@@ -127,6 +129,7 @@ export function follow(ports: Pick<Ports, 'now' | 'after' | 'phase'>, options: F
   };
   const read = async (own: AbortController) => {
     const dead = () => attempt !== own;
+    let silence = options.silence;
     try {
       timer(ANSWER_TIMEOUT, lose);
       const response = await options.open(own.signal);
@@ -136,12 +139,13 @@ export function follow(ports: Pick<Ports, 'now' | 'after' | 'phase'>, options: F
       if (dead()) return;
       if (unpaired) return halt('unpaired');
       if (response.status !== 200) return lose();
-      timer(options.silence, lose);
+      timer(silence, lose);
       const parser = new SseParser();
       for await (const chunk of response.stream()) {
         if (dead()) return;
-        timer(options.silence, lose);
+        timer(silence, lose);
         for (const event of parser.push(chunk)) {
+          if (event.name === options.beat?.name) timer((silence = options.beat.silence), lose);
           const verdict = options.onEvent(event);
           if (dead()) return;
           if (verdict === 'reconnect') return lose();
