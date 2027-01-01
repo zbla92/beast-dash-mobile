@@ -148,7 +148,6 @@ describe('overview', () => {
     expect(types.at(-1)).toBe('plans')
     const limits = itemsNow().find((item) => item.type === 'limits')!.data as LimitCardsData
     expect(limits.accounts.map(({ account }) => account)).toEqual(['personal', 'work', 'codex'])
-    expect(limits.accounts[0]!.meters.map(({ tint }) => tint)).toEqual([color.green, color.green, color.green])
     expect(itemsNow(true).filter((item) => item.type === 'plan').map((item) => item.key)).toEqual(['plan:northwind-app/offline-orders', 'plan:atlas-api/webhooks'])
   })
 

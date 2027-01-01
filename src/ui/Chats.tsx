@@ -201,7 +201,6 @@ export function ChatRow({ title, where, word, tint, preview, age, owner, project
           style={{ background: fill ?? color.surface, ...corners }}
           layout={{ minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
         >
-          {owner && <View style={{ background: owner, opacity: lit ? 1 : 0.5 }} layout={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 }} />}
           {!bare && <Outline first={first} last={last} />}
           <Avatar project={project} size={36} state={{ word, tint }} live={lit} still={!live} />
           <View layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingRight: 14, paddingVertical: space.sm }}>

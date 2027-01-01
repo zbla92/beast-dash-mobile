@@ -16,7 +16,6 @@ import { Columns, levelTint, Meter } from './Meter'
 import { isWorking, listOrder, needsYou, stateOf } from './next'
 import { isRunning, Notice, planData, PlanRow, planTitle, type NoticeData, type PlanData } from './Plans'
 import { openLink } from './rows/actions'
-import { accountTint } from './rows/tokens'
 import { swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
 import { color, radius, space, stateColor, type } from './theme'
 import { SpendCard, type LimitData, type SpendData } from './Usage'
@@ -64,7 +63,7 @@ function accountData(account: string, limits: Limits, state: DashState, lit: boo
     ...limitData('5h', limits.session, 'session', limits.fetchedAt, now),
     ...limitData('Week', limits.weekly, 'week', limits.fetchedAt, now),
     ...(limits.scoped ?? []).flatMap((window) => limitData(window.name ?? 'Model', window, 'week', limits.fetchedAt, now)),
-  ].map((meter) => (meter.tint === color.cyan ? { ...meter, tint: accountTint(account) } : meter))
+  ]
   return { account, name: loginName(state, account), plan: limits.plan ?? '', meters, error: meters.length === 0 ? limits.error ?? 'No data' : '', dim: !lit || Boolean(limits.stale) }
 }
 

@@ -28,17 +28,14 @@ export function pageAfter(page: number, dx: number, velocity: number, width: num
 }
 
 function Card({ account, name, plan, meters, error, dim }: AccountData) {
-  const tint = accountTint(account)
   return (
-    <View style={{ background: color.surface, cornerRadius: radius.card, opacity: dim ? DIM : 1 }} layout={{ flexGrow: 1, overflow: 'hidden' }}>
-      <View style={{ background: `${tint}1f`, borderColor: `${tint}59`, cornerRadius: radius.card }} layout={{ flexGrow: 1, borderWidth: 1, padding: space.lg, gap: space.md }}>
-        <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text {...type.rowTitle} color={tint} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{name}</Text>
-          {plan ? <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text">{plan}</Text> : null}
-        </View>
-        {meters.map((meter) => <LimitMeter key={meter.label} {...meter} />)}
-        {error ? <Text {...type.sub} fontWeight={weight('regular')} color={color.red}>{error}</Text> : null}
+    <View style={{ background: color.surface, borderColor: color.line, cornerRadius: radius.card, opacity: dim ? DIM : 1 }} layout={{ flexGrow: 1, borderWidth: 1, padding: space.lg, gap: space.md }}>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Text {...type.rowTitle} color={accountTint(account)} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{name}</Text>
+        {plan ? <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">{plan}</Text> : null}
       </View>
+      {meters.map((meter) => <LimitMeter key={meter.label} {...meter} />)}
+      {error ? <Text {...type.sub} fontWeight={weight('regular')} color={color.red}>{error}</Text> : null}
     </View>
   )
 }
@@ -106,7 +103,7 @@ export function LimitCards({ accounts, page, setPage }: LimitCardsData) {
           {accounts.map(({ account, name }, i) => (
             <Accessible key={account} label={`${name} limits`} role="button" selected={i === page}>
               <Press onTap={() => go(i)} layout={{ height: DOT_TOUCH, minWidth: DOT_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ background: i === page ? accountTint(account) : color.off, cornerRadius: radius.pill }} layout={{ width: i === page ? DOT * 2.5 : DOT, height: DOT }} />
+                <View style={{ background: i === page ? color.muted : color.off, cornerRadius: radius.pill }} layout={{ width: i === page ? DOT * 2.5 : DOT, height: DOT }} />
               </Press>
             </Accessible>
           ))}
