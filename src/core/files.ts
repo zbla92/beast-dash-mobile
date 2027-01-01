@@ -68,6 +68,46 @@ export const fileLink = (server: Pick<Server, 'url'>, { path, line }: FileTarget
 export const newestFirst = (entries: TreeEntry[]): TreeEntry[] =>
   entries.toSorted((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name))
 
+const KINDS = {
+  image: 'png jpg jpeg gif webp svg heic heif avif bmp tif tiff ico',
+  video: 'mp4 mov m4v webm mkv avi',
+  audio: 'mp3 m4a wav ogg flac aac opus',
+  pdf: 'pdf',
+  web: 'html htm',
+  doc: 'md markdown txt log rtf doc docx odt pages',
+  sheet: 'csv tsv xls xlsx ods numbers',
+  slides: 'ppt pptx odp key',
+  code: 'js mjs cjs jsx ts tsx json css scss py go rs java kt swift dart rb php sh bash zsh ps1 sql xml yml yaml toml ini diff patch',
+  archive: 'zip gz tgz tar rar 7z bz2 xz',
+  app: 'apk aab ipa dmg pkg exe deb appimage',
+} as const
+
+export type FileKind = 'folder' | keyof typeof KINDS | 'other'
+
+export type FileSort = 'newest' | 'largest' | 'name'
+
+const KIND_OF = new Map(Object.entries(KINDS).flatMap(([kind, names]) => names.split(' ').map((name) => [name, kind as FileKind])))
+
+export const extensionOf = (name: string): string => /[^.]\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? ''
+
+export const kindOf = ({ type, name }: Pick<TreeEntry, 'type' | 'name'>): FileKind => (type === 'dir' ? 'folder' : (KIND_OF.get(extensionOf(name)) ?? 'other'))
+
+export function kindsOf(entries: TreeEntry[]): FileKind[] {
+  const counts = new Map<FileKind, number>()
+  for (const entry of entries) counts.set(kindOf(entry), (counts.get(kindOf(entry)) ?? 0) + 1)
+  return [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([kind]) => kind)
+}
+
+export function searchEntries(entries: TreeEntry[], query: string): TreeEntry[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return entries.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+}
+
+export function sortEntries(entries: TreeEntry[], sort: FileSort): TreeEntry[] {
+  if (sort === 'newest') return newestFirst(entries)
+  return entries.toSorted((a, b) => (sort === 'largest' ? (b.size ?? 0) - (a.size ?? 0) : 0) || a.name.localeCompare(b.name))
+}
+
 export async function loadFile(api: Pick<Api, 'locate' | 'read'>, path: string): Promise<FileView> {
   const found = await api.locate(path)
   if (!found.ok) return { state: found.failure === 'refused' ? 'refused' : 'lost', message: found.error }

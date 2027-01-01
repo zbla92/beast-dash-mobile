@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 import { Accessible, BDChrome } from 'app-bdchrome'
 import { useNavigation } from 'nitro-ui-navigation'
 import { Text, useSafeAreaInsets, useWindowScene, View } from 'nitro-ui-renderer'
+import type { Api } from '../core/api'
 import type { Connection, KeyValue, Server } from '../core/contract'
 import type { News } from '../core/news'
 import type { Updates } from '../core/updates'
@@ -9,6 +10,7 @@ import type { Write } from '../core/outbox'
 import type { Plans as PlanStore } from '../core/plans'
 import { isLit } from './chatChrome'
 import { Chats } from './Chats'
+import { Downloads } from './Downloads'
 import { Appear, BottomFade, DemoMark, Float, Icon, IconButton, LiveCapsule, NextCapsule, TopItems } from './kit'
 import type { IconName } from './icons'
 import { nextWaiting } from './next'
@@ -35,6 +37,7 @@ const UNDO_MS = 8000
 const tabs = [
   { key: 'overview', label: 'Mission Control', icon: 'gauge' },
   { key: 'chats', label: 'Chats', icon: 'chat' },
+  { key: 'downloads', label: 'Downloads', icon: 'folder' },
 ] as const
 
 export type HomeTab = (typeof tabs)[number]['key']
@@ -45,17 +48,16 @@ function TabItem({ label, icon, selected, count, onPress }: { label: string; ico
       <Press
         onTap={onPress}
         style={{ background: selected ? color.panel2 : undefined, cornerRadius: radius.pill }}
-        layout={{ minWidth: 70, minHeight: 48, paddingHorizontal: space.sm, alignItems: 'center', justifyContent: 'center', gap: 2 }}
+        layout={{ width: 64, height: 48, alignItems: 'center', justifyContent: 'center' }}
       >
         <View>
-          <Icon name={icon} size={20} color={selected ? color.text : color.dim} />
+          <Icon name={icon} size={24} color={selected ? color.text : color.dim} />
           {count > 0 && (
-            <View style={{ background: color.amber, cornerRadius: radius.pill }} layout={{ position: 'absolute', top: -5, left: 13, minWidth: 16, minHeight: 16, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ background: color.amber, cornerRadius: radius.pill }} layout={{ position: 'absolute', top: -5, left: 16, minWidth: 16, minHeight: 16, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }}>
               <Text fontSize={11 / textScale()} fontWeight={weight('bold')} color={color.onAmber} numberOfLines={1} iosRenderer="core-text">{String(count)}</Text>
             </View>
           )}
         </View>
-        <Text {...type.monoXs} fontWeight={weight('semibold')} color={selected ? color.text : color.dim} numberOfLines={1} iosRenderer="core-text" textAlign="center" layout={{ alignSelf: 'stretch' }}>{label}</Text>
       </Press>
     </Accessible>
   )
@@ -76,17 +78,19 @@ function UndoBar({ words, id, width, onUndo }: { words: string; id: string; widt
   )
 }
 
-export function Home({ connection, plans, kv, news, updates, server, write, onOpen, onNewChat, onDownloads, onSettings, onNews, onUpdates, onPlan, onSignIn, onBackTo, onLeaveDemo }: {
+export function Home({ connection, plans, kv, news, updates, server, api, write, onOpen, onNewChat, onFolder, onFile, onSettings, onNews, onUpdates, onPlan, onSignIn, onBackTo, onLeaveDemo }: {
   connection: Connection
   plans: PlanStore
   kv: KeyValue
   news: News
   updates: Updates
   server: Server
+  api: Pick<Api, 'tree'>
   write: Write
   onOpen: (name: string) => void
   onNewChat: () => void
-  onDownloads: () => void
+  onFolder: (path: string) => void
+  onFile: (path: string) => void
   onSettings: () => void
   onNews: () => void
   onUpdates: () => void
@@ -136,7 +140,7 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
   }, [tab])
 
   const waiting = nextWaiting(sessions, state?.projects ?? [])
-  const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) ? waiting.count : 0 }
+  const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) ? waiting.count : 0, downloads: 0 }
 
   const content: Record<HomeTab, () => ReactNode> = {
     overview: () => (
@@ -145,6 +149,7 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
       </OverviewShown.Provider>
     ),
     chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} server={server} write={write} onOpen={onOpen} />,
+    downloads: () => <Downloads path="" shown={focused && tab === 'downloads'} connection={connection} api={api} onFolder={onFolder} onFile={onFile} />,
   }
 
   return (
@@ -170,7 +175,6 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
             if (waiting.name !== null) onOpen(waiting.name)
           }}
         />
-        <IconButton icon="folder" label="Downloads" onPress={onDownloads} />
         <IconButton icon="sliders" label="Settings" onPress={onSettings} />
       </TopItems>
       <BottomFade />

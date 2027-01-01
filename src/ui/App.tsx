@@ -584,6 +584,7 @@ function Files({ store, viewer, linked, open, menu, children }: { store: Store; 
 
 function ChatsRoute({ store, server, onLeaveDemo, news, updates }: Screen & { news: News; updates: Updates }) {
   const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const [api] = useState(() => createApi(store.ports, server))
   return (
     <Home
       connection={store.connection}
@@ -592,10 +593,12 @@ function ChatsRoute({ store, server, onLeaveDemo, news, updates }: Screen & { ne
       news={news}
       updates={updates}
       server={server}
+      api={api}
       write={store.write}
       onOpen={(name) => navigation.navigate('Chat', { name })}
       onNewChat={() => navigation.navigate('NewChat')}
-      onDownloads={() => navigation.navigate('Downloads', { path: '' })}
+      onFolder={(path) => navigation.navigate('Downloads', { path })}
+      onFile={(path) => navigation.navigate('File', { path })}
       onSettings={() => navigation.navigate('Settings')}
       onNews={() => navigation.navigate('WhatsNew')}
       onUpdates={() => navigation.navigate('Updates')}

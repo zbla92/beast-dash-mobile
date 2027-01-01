@@ -5,6 +5,7 @@ import type { Connection, DashState } from '../../src/core/contract'
 import { createSaves } from '../../src/core/saves'
 import { ports } from '../../src/platform/ports'
 import { viewer } from '../../src/platform/viewer'
+import { TextInput } from 'nitro-ui-renderer'
 import { Downloads } from '../../src/ui/Downloads'
 import { FilesContext, type Files } from '../../src/ui/rows/parts'
 import { createScreen, Tree } from './screen'
@@ -52,6 +53,25 @@ describe('downloads', () => {
     await screen.tap('cover-notes.md')
     expect(opened).toEqual(['folder spring-campaign', `picture ${HOME}/Downloads/spring-cover.png`, `video ${HOME}/Downloads/spring-teaser.mp4`, `file ${HOME}/Downloads/cover-notes.md`])
     expect(screen.has('Download spring-campaign')).toBe(false)
+  })
+
+  it('filters by kind, searches and sorts', async () => {
+    const { screen } = await openAt('')
+    await waitFor(() => expect(screen.has('spring-cover.png')).toBe(true))
+    await screen.tap('Images, 2')
+    await waitFor(() => expect(screen.has('cover-notes.md')).toBe(false))
+    expect(screen.has('spring-cover.png')).toBe(true)
+    await screen.tap('All')
+    await waitFor(() => expect(screen.has('cover-notes.md')).toBe(true))
+    screen.props(TextInput)[0]!.onTextChanged({ text: 'notes cover' })
+    await waitFor(() => expect(screen.has('spring-cover.png')).toBe(false))
+    expect(screen.has('cover-notes.md')).toBe(true)
+    await screen.tap('Images, 0')
+    await waitFor(() => expect(screen.text()).toContain('Nothing matches'))
+    await screen.tap('Clear the search')
+    await waitFor(() => expect(screen.has('spring-cover.png')).toBe(true))
+    await screen.tap('Sorted by Newest')
+    await waitFor(() => expect(screen.has('Sorted by Largest')).toBe(true))
   })
 
   it('saves a file with its button, and says when that failed', async () => {
