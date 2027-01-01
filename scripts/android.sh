@@ -71,6 +71,7 @@ case "${1:-}" in
     AAB="$ROOT/android/app/build/outputs/bundle/release/app-release.aab"
     jarsigner -verify "$AAB" | grep -q '^jar verified' || { echo "The bundle is not signed" >&2; exit 1; }
     keep_base android "$ROOT/.nitro/android/runtime-build/generated/nitroUI/framework/release/ota"
+    rsync -am --include='*/' --include='*.pyc' --exclude='*' node_modules/.bun/nitro-networking@*/node_modules/nitro-networking/ "$OTA_BASES/android-$(version_code)/nitro-networking/"
     echo "Release bundle: $AAB"
     ;;
   js)
