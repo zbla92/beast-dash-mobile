@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010105,
+    date: '1 January 2027',
+    items: [
+      { title: 'Send a video to a chat', text: 'Photos is now Photos, videos. A file can be up to 500 MB, when the dashboard is updated too.' },
+      { title: 'The chat menu opens every time', text: 'On the iPhone, the menu no longer stays shut after you swipe it away while it is still opening.' },
+    ],
+  },
+  {
     build: 27010104,
     date: '1 January 2027',
     items: [
