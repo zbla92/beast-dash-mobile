@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010103,
+    date: '1 January 2027',
+    items: [
+      { title: 'Chats open where you start reading', text: 'At your last message, so you read a long answer from its start, or at what came since you read it. A chat you left scrolled up opens where you left it.' },
+      { title: 'Old background updates fold', text: 'A short update from a background task goes under one line once a newer one follows. Answers to your messages, questions and failures stay in sight.' },
+    ],
+  },
+  {
     build: 27010102,
     date: '1 January 2027',
     items: [
