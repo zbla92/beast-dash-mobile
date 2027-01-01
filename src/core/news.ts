@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010104,
+    date: '1 January 2027',
+    items: [
+      { title: 'Closing a menu no longer ends the app', text: 'When the app closed a menu at the same moment as you swiped it away, the whole app could shut down.' },
+    ],
+  },
+  {
     build: 27010103,
     date: '1 January 2027',
     items: [
