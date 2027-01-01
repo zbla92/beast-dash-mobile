@@ -8,6 +8,15 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010110,
+    date: '1 January 2027',
+    items: [
+      { title: 'Downloads in the bar at the bottom', text: 'Downloads is next to Chats now, and the bar shows only icons.' },
+      { title: 'Search and filters in Downloads', text: 'Search by name, tap a kind such as Images, PDF or HTML to see only those, and sort by newest, largest or name.' },
+      { title: 'Every kind of file has its colour', text: 'Pictures, videos, PDFs, pages, sheets and the rest each have their own icon and colour.' },
+    ],
+  },
+  {
     build: 27010109,
     date: '1 January 2027',
     items: [
