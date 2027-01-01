@@ -8,6 +8,15 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010107,
+    date: '1 January 2027',
+    items: [
+      { title: 'Limits in one card you swipe', text: 'Mission Control opens with the limits of one login. Swipe sideways, or tap a dot, for the next one. The chats that need you come right under it, and the computer after them.' },
+      { title: 'Every login has its colour', text: 'Personal is green, Company is blue and the others are purple, the same as on the web: on the limits, the spending and the chats.' },
+      { title: 'Dictation counts the time again', text: 'The clock under Listening stood at 0:00 while you talked.' },
+    ],
+  },
+  {
     build: 27010106,
     date: '1 January 2027',
     items: [
