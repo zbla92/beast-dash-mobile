@@ -449,6 +449,7 @@ describe('a broken line', () => {
     const saved: TranscriptPage = { sessionId: 's1', file: '/p/s1.jsonl', turns: [user('u1', 'Old', START - 5_000)], total: 1 };
     const w = world({ saved });
     w.server.down = true;
+    expect(w.chat.state()).toMatchObject({ loaded: true, savedAt: 5 });
     w.chat.open();
     expect(w.chat.state()).toMatchObject({ link: 'connecting', loaded: true, savedAt: 5, caughtUp: false, working: false });
     expect(w.chat.state().turns).toHaveLength(1);
@@ -461,6 +462,36 @@ describe('a broken line', () => {
     w.chat.close();
     w.chat.open();
     expect(w.chat.state()).toMatchObject({ loaded: true, savedAt: null, caughtUp: false });
+  });
+});
+
+describe('a chat that was working', () => {
+  const working = { state: 'working', mode: 'chat' } as Session['claude'];
+
+  test('keeps its working line while its state is not fresh, without calling it work', async () => {
+    const w = world();
+    w.session.claude = working;
+    w.setLink('stale');
+    w.chat.open();
+    expect(w.chat.state()).toMatchObject({ link: 'stale', working: false, remembered: true });
+    expect(rowsOf(w.chat.state()).at(-1)!.data).toMatchObject({ working: true, tasks: [] });
+    w.setLink('offline');
+    await w.advance(50);
+    expect(w.chat.state().remembered).toBe(false);
+  });
+
+  test('keeps it while only its own stream is down, and says when that takes long', async () => {
+    const w = await opened();
+    w.session.claude = working;
+    w.send(begin(w.now()));
+    await w.advance(50);
+    expect(w.chat.state()).toMatchObject({ working: true, remembered: false });
+    w.status('connecting');
+    await w.advance(50);
+    expect(w.chat.state()).toMatchObject({ connected: true, working: false, remembered: true, slow: false });
+    w.status('offline');
+    await w.advance(50);
+    expect(w.chat.state().slow).toBe(true);
   });
 });
 

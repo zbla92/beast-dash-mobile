@@ -14,7 +14,7 @@ const state = {
   ],
   runtime: { ts: 0, sessions: [] },
 }
-const connection = { subscribe: () => () => {}, link: () => 'live', state: () => state, savedAt: () => null } as unknown as Connection
+const connection = { subscribe: () => () => {}, link: () => 'live', state: () => state, savedAt: () => null, slow: () => false } as unknown as Connection
 const Stack = createStackNavigator<{ NewChat: undefined }>()
 
 describe('new chat', () => {

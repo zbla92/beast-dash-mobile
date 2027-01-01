@@ -18,7 +18,7 @@ import type { Sides } from '../core/side'
 import SHARED_CHAT from '../core/shared-chat.cjs'
 import { signInCard, type SignIns } from '../core/signin'
 import type { Pickers } from './Attachments'
-import { ChatLive, type Chrome, chromeOf, ComposerHeight, setWindowBottom } from './chatChrome'
+import { ChatLive, type Chrome, chromeOf, ComposerHeight, setWindowBottom, shownLink } from './chatChrome'
 import { ChatList } from './ChatList'
 import { chatName } from './Chats'
 import { FindBar, useFind } from './Find'
@@ -342,6 +342,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   const state = useSyncExternalStore(chat.subscribe, chat.state)
   const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
   const dash = useSyncExternalStore(connection.subscribe, connection.state)
+  const slow = useSyncExternalStore(connection.subscribe, connection.slow)
   const plan = planOf(useSyncExternalStore(plans.subscribe, plans.list), name)
   const answered = useSyncExternalStore(plans.subscribe, () => (plan ? plans.answered(plan.id) : 0))
   const [notice, setNotice] = useState<string | null>(null)
@@ -422,8 +423,9 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
             project={projects.find((one) => one.id === session?.project)}
             runs={runsOn(session)}
             ctx={session?.claude?.ctx}
-            link={state.link}
+            link={shownLink(state)}
             savedAt={state.savedAt}
+            slow={slow || state.slow}
             removed={removed}
             onPress={removed ? undefined : () => {
               Keyboard.dismiss()

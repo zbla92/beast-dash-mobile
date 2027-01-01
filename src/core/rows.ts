@@ -219,7 +219,7 @@ export function rowsOf(state: ChatState): Row[] {
   for (const ask of state.asks) out.push(row(`ask:${ask.rid}`, 'ask', { ask, enabled: state.link === 'live', refusable: state.connected }))
   for (const item of state.outbox) if (item.mode === 'queue') out.push(row(`o:${item.id}`, 'outbox', { from: 'outbox', item }))
   for (const item of state.queued) out.push(row(`q:${item.id}`, 'outbox', { from: 'queued', item }))
-  out.push(row('end', 'end', { working: state.working, since: state.since, background: state.background, tasks: state.working ? state.tasks : [], toolRunning: state.working && state.toolRunning }))
+  out.push(row('end', 'end', { working: state.working || state.remembered, since: state.since, background: state.background, tasks: state.working ? state.tasks : [], toolRunning: state.working && state.toolRunning }))
   return out
 }
 
@@ -265,6 +265,7 @@ export const removedRowsOf = (state: ChatState): Row[] =>
     live: state.live && { ...state.live, steps: halted(state.live.steps) },
     asks: [],
     working: false,
+    remembered: false,
     background: null,
     tasks: [],
     toolRunning: false,

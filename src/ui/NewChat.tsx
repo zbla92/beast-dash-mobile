@@ -42,6 +42,7 @@ export function NewChat({ connection, creator, onOpen }: {
   const state = useSyncExternalStore(connection.subscribe, connection.state)
   const link = useSyncExternalStore(connection.subscribe, connection.link)
   const savedAt = useSyncExternalStore(connection.subscribe, connection.savedAt)
+  const slow = useSyncExternalStore(connection.subscribe, connection.slow)
   const inset = useKeyboardInset()
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string | null | undefined>()
@@ -143,7 +144,7 @@ export function NewChat({ connection, creator, onOpen }: {
         <TopItems>
           <IconButton icon="back" label="Back" onPress={() => navigation.goBack()} />
           <View layout={{ flex: 1 }} />
-          <LiveCapsule link={link} savedAt={savedAt} />
+          <LiveCapsule link={link} savedAt={savedAt} slow={slow} />
         </TopItems>
         <BottomFade />
         <View layout={{ position: 'absolute', left: safe.left + space.md, right: safe.right + space.md, bottom: space.sm, gap: space.sm }}>

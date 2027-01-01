@@ -34,7 +34,7 @@ export function setWindowBottom(height: number): void {
 export const linkWords: Record<Link, string> = {
   connecting: 'Connecting…',
   live: 'Live',
-  stale: 'Connecting… showing saved data',
+  stale: 'Updating',
   offline: 'Offline',
   unpaired: 'Not paired',
   'app-too-old': 'Update the app',
@@ -42,6 +42,10 @@ export const linkWords: Record<Link, string> = {
 }
 
 export const isBlocked = (link: Link) => link === 'unpaired' || link === 'app-too-old' || link === 'server-too-old'
+
+export const isLit = (link: Link) => link === 'live' || link === 'stale'
+
+export const shownLink = ({ link, connected }: Pick<ChatState, 'link' | 'connected'>): Link => (connected && link === 'connecting' ? 'stale' : link)
 
 export interface Chrome {
   banner: string | null
@@ -52,7 +56,7 @@ export interface Chrome {
 }
 
 export function chromeOf({ state, removed = false, rows, following, demo, waiting }: {
-  state: Pick<ChatState, 'link' | 'loaded' | 'error' | 'older' | 'working'>
+  state: Pick<ChatState, 'link' | 'connected' | 'loaded' | 'error' | 'older' | 'working'>
   removed?: boolean
   rows: number
   following: boolean
@@ -68,7 +72,7 @@ export function chromeOf({ state, removed = false, rows, following, demo, waitin
     banner,
     middle,
     chip: banner !== null || removed ? null : failed && middle !== 'error' ? 'error' : older,
-    right: demo ? 'demo' : state.link === 'live' && waiting > 0 ? 'next' : null,
+    right: demo ? 'demo' : isLit(shownLink(state)) && waiting > 0 ? 'next' : null,
     toEnd: !following && !bare,
   }
 }

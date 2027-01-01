@@ -65,6 +65,12 @@ describe('chat list items', () => {
     expect(['done', 'ask', 'idle', 'loose'].map((key) => [rowOf(build(), key).first, rowOf(build(), key).last])).toEqual([[true, true], [true, false], [false, true], [true, true]])
   })
 
+  test('a saved list keeps its colours and only an offline one loses them', () => {
+    const lit = (link: Link) => rowOf(build({ link, savedAt: NOW - 30_000 }), 'ask')
+    expect(lit('stale')).toMatchObject({ live: false, lit: true, age: '30s' })
+    expect(lit('offline')).toMatchObject({ live: false, lit: false })
+  })
+
   test('the preview is the ask, else your last prompt, else the last message, on one line', () => {
     expect(rowOf(build(), 'ask').preview).toBe('Bash: npm test npm run lint')
     expect(rowOf(build(), 'idle').preview).toBe('You: Tone it down')

@@ -12,7 +12,7 @@ import mark from '../assets/mark.png'
 import type { Ctx, Link, Project } from '../core/contract'
 import { ctxLevel, ctxMark, ctxPct, fmtTok } from '../core/context'
 import { iconOf, NO_ICONS, type Icons } from '../core/icons'
-import { isBlocked, linkWords } from './chatChrome'
+import { isBlocked, isLit, linkWords } from './chatChrome'
 import { icons, type IconName } from './icons'
 import { ContextLine } from './Meter'
 import { Press } from './rows/parts'
@@ -193,7 +193,7 @@ const avatarSizes = { 36: { corner: 10, glyph: 13 }, 32: { corner: 9, glyph: 12 
 
 export const IconsContext = createContext<Icons<Picture>>(NO_ICONS)
 
-export function Avatar({ project, size, state, live }: { project: Project | null | undefined; size: 36 | 32 | 28; state?: { word: string; tint: string }; live: boolean }) {
+export function Avatar({ project, size, state, live, still = false }: { project: Project | null | undefined; size: 36 | 32 | 28; state?: { word: string; tint: string }; live: boolean; still?: boolean }) {
   const store = useContext(IconsContext)
   const url = iconOf(project) ?? undefined
   const image = useSyncExternalStore(store.subscribe, () => store.get(url))
@@ -213,7 +213,7 @@ export function Avatar({ project, size, state, live }: { project: Project | null
         <View style={{ background: color.surface, cornerRadius: radius.pill }} layout={{ position: 'absolute', right: -5, bottom: -5, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
           {live && state.tint === stateColor.working ? (
             <Accessible label="Working" role="image">
-              <Spinner color={color.cyan} size={14} lineWidth={2} animating />
+              <Spinner color={color.cyan} size={14} lineWidth={2} animating={!still} />
             </Accessible>
           ) : (
             <View style={{ background: live ? state.tint : color.dim, cornerRadius: radius.pill }} layout={{ width: 12, height: 12 }} />
@@ -224,21 +224,74 @@ export function Avatar({ project, size, state, live }: { project: Project | null
   )
 }
 
+const isUpdating = (link: Link) => link === 'connecting' || link === 'stale'
+
 function linkLook(link: Link, savedAt: number | null) {
   const saved = link !== 'live' && savedAt ? `saved ${new Date(savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''
   const blocked = isBlocked(link)
-  const connecting = link === 'connecting' || link === 'stale'
+  const spoken = [linkWords[link], saved].filter(Boolean).join(' · ')
   return {
-    words: blocked ? linkWords[link] : [connecting ? linkWords.connecting : linkWords[link], saved].filter(Boolean).join(connecting ? ' ' : ' · '),
-    spoken: [linkWords[link], saved].filter(Boolean).join(' · '),
+    words: blocked ? linkWords[link] : spoken,
+    spoken,
+    saved,
     blocked,
-    dot: link === 'live' ? color.green : blocked ? color.red : color.dim,
+    dot: link === 'live' ? color.green : blocked ? color.red : color.muted,
   }
 }
 
+function waitWords(link: Link, saved: string, slow: boolean, short = false) {
+  if (!slow) return ''
+  if (saved) return short ? 'Saved' : saved.replace('s', 'S')
+  return link === 'connecting' && !short ? 'Still connecting…' : short ? linkWords.connecting : 'Reconnecting…'
+}
+
+const PING = { delay: 400, every: 1800, seconds: 1.2, alpha: 0.45, scale: 2.6 }
+
 function LinkDot({ link, tint, size }: { link: Link; tint: string; size: number }) {
+  const halo = useRef<ViewRef>(null)
+  const dot = useRef<ViewRef>(null)
+  const waited = useRef(false)
+  const look = isUpdating(link) ? 'updating' : link
+  useLayoutEffect(() => {
+    const ring = halo.current
+    const arrived = waited.current && look === 'live'
+    waited.current = look === 'updating'
+    if (!ring || !dot.current) return
+    const calm = BDChrome.reduceMotion()
+    const shown = look === 'updating' && calm
+    const spread = shown ? 1.9 : 1
+    ring.opacity = shown ? 0.25 : 0
+    ring.setScale(spread, spread, 1)
+    if (calm) return
+    const send = (alpha: number, seconds: number) => {
+      ring.opacity = alpha
+      ring.setScale(1, 1, 1)
+      ring.animate(seconds, AnimationCurve.EaseOut, () => {
+        ring.opacity = 0
+        ring.setScale(PING.scale, PING.scale, 1)
+      }).startAnimation()
+    }
+    if (arrived) {
+      const core = dot.current
+      send(0.5, 0.45)
+      core.setScale(1.5, 1.5, 1)
+      core.animateSpring(motion.spring, 0.55, () => core.setScale(1, 1, 1)).startAnimation()
+    }
+    if (look !== 'updating') return
+    const ping = () => {
+      send(PING.alpha, PING.seconds)
+      timer = setTimeout(ping, PING.every)
+    }
+    let timer = setTimeout(ping, PING.delay)
+    return () => clearTimeout(timer)
+  }, [look])
   if (link === 'offline') return <Icon name="wifi-off" size={12} color={color.muted} />
-  return <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ width: size, height: size }} />
+  return (
+    <View layout={{ width: size, height: size }}>
+      <View ref={halo} style={{ background: tint, cornerRadius: radius.pill }} layout={{ position: 'absolute', width: size, height: size }} />
+      <View ref={dot} style={{ background: tint, cornerRadius: radius.pill }} layout={{ width: size, height: size }} />
+    </View>
+  )
 }
 
 export function LinkState({ link, savedAt }: { link: Link; savedAt: number | null }) {
@@ -261,9 +314,11 @@ const METER_FIXED = 45
 const SANS_ADVANCE = 0.5
 const LEVELS = { ok: color.muted, warn: color.amber, hot: color.red }
 
-export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, removed = false, onPress }: { title: string; project: Project | null | undefined; runs?: string | null; ctx?: Ctx | null; link: Link; savedAt: number | null; removed?: boolean; onPress?: () => void }) {
-  const { words, spoken, blocked, dot } = removed ? { words: 'Removed', spoken: 'Removed', blocked: false, dot: color.dim } : linkLook(link, savedAt)
+export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, slow = false, removed = false, onPress }: { title: string; project: Project | null | undefined; runs?: string | null; ctx?: Ctx | null; link: Link; savedAt: number | null; slow?: boolean; removed?: boolean; onPress?: () => void }) {
+  const { words, spoken, saved, blocked, dot } = removed ? { words: 'Removed', spoken: 'Removed', saved: '', blocked: false, dot: color.dim } : linkLook(link, savedAt)
   const live = link === 'live' && !removed
+  const lit = isLit(link) && !removed
+  const full = lit && !slow
   const scale = textScale()
   const { ref, size } = useViewSize()
   const em = type.capsuleSub.fontSize * scale
@@ -275,7 +330,7 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
   const level = LEVELS[ctxLevel(pct)]
   const context = used && `context ${pct === null ? fmtTok(used.used) : `${pct}%`}`
   const count = used ? fmtTok(used.used) : ''
-  const line = live && runs ? runs.replace(/medium$/, 'med') : words
+  const line = full && runs ? runs.replace(/medium$/, 'med') : isUpdating(link) && !removed ? waitWords(link, saved, slow) : words
   const counted = !size || METER_FIXED + (line.length + count.length) * em * SANS_ADVANCE <= size.width
   const meter = used && <ContextLine pct={pct ?? 0} mark={ctxMark(used)} tint={level} width={counted ? 24 : 14} />
   const merged = live && !counted ? meter : null
@@ -283,11 +338,11 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
   return (
     <Accessible label={label} role={onPress ? 'button' : 'text'} ripple={onPress ? color.ripple : undefined} style={{ cornerRadius: cornerOf('capsule') }} layout={{ flex: 1 }}>
       <Float shape="capsule" onPress={onPress} layout={{ gap: 10, paddingLeft: space.sm, paddingRight: space.md }}>
-        <Avatar project={project} size={28} live={live} />
+        <Avatar project={project} size={28} live={lit} />
         <View ref={ref} layout={{ flex: 1 }}>
           <Text {...type.capsule} color={color.text} numberOfLines={1} iosRenderer="core-text">{title}</Text>
-          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: type.capsuleSub.lineHeight * scale, overflow: 'hidden' }}>
-            {live && name && !runs ? (
+          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: type.capsuleSub.lineHeight * scale, marginLeft: -5, paddingLeft: 5, overflow: 'hidden' }}>
+            {full && name && !runs ? (
               <>
                 <RichText runs={[{ text: name, code: true }]} size={type.capsuleSub.fontSize} lineHeight={type.capsuleSub.lineHeight} color={color.muted} isUserInteractionEnabled={false} />
                 <Text {...type.capsuleSub} color={color.muted} numberOfLines={1} iosRenderer="core-text">·</Text>
@@ -317,14 +372,16 @@ export function Logo({ size, corner }: { size: number; corner: number }) {
   )
 }
 
-export function LiveCapsule({ link, savedAt, mark: marked }: { link: Link; savedAt: number | null; mark?: boolean }) {
-  const { words, spoken, blocked, dot } = linkLook(link, savedAt)
+export function LiveCapsule({ link, savedAt, slow = false, short, mark: marked }: { link: Link; savedAt: number | null; slow?: boolean; short?: boolean; mark?: boolean }) {
+  const { words: all, spoken, saved, blocked, dot } = linkLook(link, savedAt)
+  const calm = marked ? '' : linkWords[link]
+  const words = link === 'live' ? calm : isUpdating(link) ? waitWords(link, saved, slow, short) || calm : short ? linkWords[link] : all
   return (
     <Accessible label={spoken} role="text" style={{ cornerRadius: cornerOf('capsule') }} layout={{ flexShrink: 1 }}>
       <Float shape="capsule" layout={{ gap: space.sm, paddingLeft: marked ? 9 : 14, paddingRight: 14 }}>
         {marked && <Logo size={26} corner={8} />}
         <LinkDot link={link} tint={dot} size={7} />
-        <Text {...type.callout} fontWeight={weight('semibold')} color={blocked ? color.red : color.text} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{words}</Text>
+        {words ? <Text {...type.callout} fontWeight={weight('semibold')} color={blocked ? color.red : color.text} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{words}</Text> : null}
       </Float>
     </Accessible>
   )

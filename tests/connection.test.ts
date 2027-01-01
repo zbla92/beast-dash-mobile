@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createApi } from '../src/core/api';
 import { MAX_CHATS, createCache } from '../src/core/cache';
 import { ANSWER_TIMEOUT, EVENTS_SILENCE, LINGER, LIVE_SILENCE, NotSecureError, addressOf, follow, pair, type FollowStatus } from '../src/core/client';
-import { SAVE_EVERY, createConnection } from '../src/core/connection';
+import { SAVE_EVERY, SLOW_AFTER, createConnection } from '../src/core/connection';
 import type { DashState, HttpRequest, HttpResponse, Phase, Ports, Server } from '../src/core/contract';
 import { PatchError, applyOps } from '../src/core/patch';
 import { SseParser } from '../src/core/sse';
@@ -770,6 +770,51 @@ describe('connection', () => {
     await world.pass(60_000);
     expect(new Set(seen)).toEqual(new Set(['stale', 'offline']));
     expect(connection.savedAt()).toBe(at);
+  });
+
+  test('with the address known, the stored state and numbers are there before any answer', async () => {
+    const first = await connected();
+    const numbers = { ts: 7, cpu: { pct: 12 }, mem: { total: 2 }, net: {}, hogs: [{ pid: 1 }] };
+    await first.world.stream().send(frame('stats', numbers));
+    await first.world.pass(SAVE_EVERY);
+    await first.world.stream().send(setState(5, 'working'));
+    first.connection.stop();
+    const { world, ports } = fake();
+    for (const [key, value] of first.world.store) world.store.set(key, value);
+    const connection = createConnection(ports);
+    connection.start(SERVER.url);
+    expect(connection.link()).toBe('stale');
+    expect(connection.sessions().map(({ name }) => name)).toEqual(['one', 'two']);
+    const { hogs: _, ...kept } = numbers;
+    expect(connection.stats() as unknown).toEqual(kept);
+    const other = createConnection(ports);
+    other.start('https://other.example');
+    expect(other.link()).toBe('connecting');
+    expect(other.stats()).toBeNull();
+  });
+
+  test('a long wait is slow after 4 s, and the wait starts again when the app comes back', async () => {
+    const { world, ports, connection } = await connected();
+    world.hang = true;
+    await world.stream().end();
+    await world.pass(SLOW_AFTER - 1);
+    expect(connection.slow()).toBe(false);
+    await world.pass(1);
+    expect(connection.slow()).toBe(true);
+    await world.go('background');
+    await world.pass(HOUR);
+    await world.go('active');
+    expect(connection.link()).toBe('stale');
+    expect(connection.slow()).toBe(false);
+    await world.pass(SLOW_AFTER);
+    expect(connection.slow()).toBe(true);
+    world.hang = false;
+    connection.retry();
+    await settle();
+    await world.stream().send(frame('state', dash(9)));
+    expect(connection.link()).toBe('live');
+    expect(connection.slow()).toBe(false);
+    expect(ports.phase.current()).toBe('active');
   });
 
   test('a stored state takes no patches', async () => {

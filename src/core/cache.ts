@@ -1,8 +1,9 @@
-import type { ClaudeOverview, DashState, KeyValue } from './contract';
+import type { ClaudeOverview, DashState, KeyValue, Stats } from './contract';
 
 export const MAX_CHATS = 10;
 
 const STATE_KEY = 'cache.state';
+const STATS_KEY = 'cache.stats';
 const CHATS_KEY = 'cache.chats';
 const chatKey = (name: string) => `cache.chat.${name}`;
 
@@ -15,6 +16,11 @@ interface SavedState extends Saved<DashState> {
   url: string;
 }
 
+interface SavedStats {
+  url: string;
+  value: Stats;
+}
+
 interface SavedChats {
   url: string;
   names: string[];
@@ -23,6 +29,8 @@ interface SavedChats {
 export interface Cache {
   state(url: string): Saved<DashState> | null;
   saveState(url: string, value: DashState, at: number): void;
+  stats(url: string): Stats | null;
+  saveStats(url: string, value: Stats): void;
   chat<T>(url: string, name: string): Saved<T> | null;
   saveChat(url: string, name: string, value: unknown, at: number): void;
   dropChat(name: string): void;
@@ -67,6 +75,13 @@ export function createCache(kv: KeyValue): Cache {
       const { host, settings, projects, runtime, claude } = value;
       write(STATE_KEY, { url, at, value: { host, settings, projects, runtime, claude: withoutSignIns(claude) } });
     },
+    stats(url) {
+      const saved = read<SavedStats>(STATS_KEY);
+      return saved?.url === url ? saved.value : null;
+    },
+    saveStats(url, { hogs: _, ...value }) {
+      write(STATS_KEY, { url, value });
+    },
     chat<T>(url: string, name: string) {
       const saved = chats();
       return saved?.url === url && saved.names.includes(name) ? read<Saved<T>>(chatKey(name)) : null;
@@ -82,6 +97,7 @@ export function createCache(kv: KeyValue): Cache {
     },
     clear() {
       kv.remove(STATE_KEY);
+      kv.remove(STATS_KEY);
       clearChats();
     },
   };

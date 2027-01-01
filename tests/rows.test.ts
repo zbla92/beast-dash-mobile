@@ -10,7 +10,7 @@ const state = (more: Partial<ChatState> = {}): ChatState => ({
   link: 'live',
   connected: true,
   loaded: true,
-  savedAt: null, caughtUp: true,
+  savedAt: null, caughtUp: true, slow: false, remembered: false,
   error: null,
   sessionId: null,
   cwd: null,

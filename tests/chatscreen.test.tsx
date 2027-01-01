@@ -141,7 +141,7 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
     return () => void listeners.delete(fn)
   }
   let state = {
-    name: S, link: 'live', connected: true, loaded: true, savedAt: null, caughtUp: true, error: null, sessionId: null, cwd: null, older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [],
+    name: S, link: 'live', connected: true, loaded: true, savedAt: null, caughtUp: true, slow: false, remembered: false, error: null, sessionId: null, cwd: null, older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [],
     turns: [{ id: 't1', role: 'user', text: 'Hello', ts: 1 }],
     ...first,
   } as unknown as ChatState
@@ -169,7 +169,7 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
   const quiet = { phase: 'idle', startedAt: null, note: null, error: null, canRetry: false }
   const props = {
     name: S, ports: {}, server: { url: 'https://beast.invalid', token: '' }, api: { longDismiss: calls.dismissLong }, asks: {}, media: {}, copy: calls.copy,
-    connection: { subscribe, sessions: () => sessions, state: () => dash, link: () => link, retry: calls.retry },
+    connection: { subscribe, sessions: () => sessions, state: () => dash, link: () => link, slow: () => false, retry: calls.retry },
     chat: { subscribe, state: () => state, open: nothing, close: nothing, older: calls.older, send: calls.send, stop: calls.stop },
     outbox: { draft: () => text, setDraft: (_: string, value: string) => { text = value; changed() }, subscribe, send: calls.fresh, items: () => [] },
     attachments: {
@@ -614,7 +614,7 @@ test('a chat that was opened from an old page goes where the fresh one says, unl
   expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
   const q = phone({ state: { turns, caughtUp: false } })
   q.tap('Jump to latest')
-  q.set({ caughtUp: true, turns: [...turns, { ...turns[0]!, id: 't2' }, { ...turns[1]!, id: 'a2' }] as ChatState['turns'] })
+  q.set({ caughtUp: true, slow: false, remembered: false, turns: [...turns, { ...turns[0]!, id: 't2' }, { ...turns[1]!, id: 'a2' }] as ChatState['turns'] })
   expect(q.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
 })
 
@@ -700,6 +700,9 @@ test('a live title says the model and effort, and any other link says its own st
   const live = capsule('live')
   expect(live.says('Opus 5.6 · high')).toBe(true)
   expect(live.named('Fix the form, Opus 5.6 · high, Live')).toBeDefined()
+  const updating = capsule('stale')
+  expect(updating.says('Opus 5.6 · high')).toBe(true)
+  expect(updating.named('Fix the form, Opus 5.6 · high, Updating')).toBeDefined()
   const offline = capsule('offline')
   expect(offline.says('Opus 5.6 · high')).toBe(false)
   expect(offline.says('Offline')).toBe(true)

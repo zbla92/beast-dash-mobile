@@ -28,16 +28,18 @@ describe('the composer height', () => {
 type Input = Parameters<typeof chromeOf>[0]
 const of = ({ state, ...more }: Partial<Omit<Input, 'state'>> & { state?: Partial<Input['state']> } = {}) =>
   chromeOf({
-    state: { link: 'live', loaded: true, error: null, older: 'none', working: false, ...state },
+    state: { link: 'live', connected: false, loaded: true, error: null, older: 'none', working: false, ...state },
     rows: 20, following: true, demo: false, waiting: 0, ...more,
   })
 
 describe('what floats over the chat', () => {
-  test('the right slot shows Demo before Next, and Next only when the link is live', () => {
+  test('the right slot shows Demo before Next, and Next only with a live or saved state', () => {
     expect(of().right).toBe(null)
     expect(of({ waiting: 2 }).right).toBe('next')
     expect(of({ waiting: 2, demo: true }).right).toBe('demo')
-    for (const link of ['connecting', 'stale', 'offline', 'unpaired'] as const) expect(of({ waiting: 2, state: { link } }).right).toBe(null)
+    expect(of({ waiting: 2, state: { link: 'stale' } }).right).toBe('next')
+    expect(of({ waiting: 2, state: { link: 'connecting', connected: true } }).right).toBe('next')
+    for (const link of ['connecting', 'offline', 'unpaired'] as const) expect(of({ waiting: 2, state: { link } }).right).toBe(null)
   })
 
   test('the button to the end shows only after scrolling up in a chat with rows', () => {

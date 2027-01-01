@@ -8,6 +8,7 @@ import { dashboardUrl, loginName } from '../core/newchat'
 import type { Plans as PlanStore } from '../core/plans'
 import { accountCards, type AccountCard } from '../core/signin'
 import { outlookOf, spendOf, type SpendRange } from '../core/usage'
+import { isLit } from './chatChrome'
 import { ageText, bannerOf, chatData, ChatRow, type ChatData } from './Chats'
 import { Banner, Group, GroupRow, SectionLabel, TITLE_INSET, useNow } from './kit'
 import { Columns, levelTint, Meter } from './Meter'
@@ -59,13 +60,13 @@ export function limitData(label: string, window: LimitWindow | null | undefined,
 
 type AccountData = { name: string; plan: string; meters: LimitData[]; error: string; dim: boolean }
 
-function accountData(account: string, limits: Limits, state: DashState, live: boolean, now: number): AccountData {
+function accountData(account: string, limits: Limits, state: DashState, lit: boolean, now: number): AccountData {
   const meters = [
     ...limitData('5h', limits.session, 'session', limits.fetchedAt, now),
     ...limitData('Week', limits.weekly, 'week', limits.fetchedAt, now),
     ...(limits.scoped ?? []).flatMap((window) => limitData(window.name ?? 'Model', window, 'week', limits.fetchedAt, now)),
   ]
-  return { name: loginName(state, account), plan: limits.plan ?? '', meters, error: meters.length === 0 ? limits.error ?? 'No data' : '', dim: !live || Boolean(limits.stale) }
+  return { name: loginName(state, account), plan: limits.plan ?? '', meters, error: meters.length === 0 ? limits.error ?? 'No data' : '', dim: !lit || Boolean(limits.stale) }
 }
 
 const planIdOf = (plan: PlanSummary) => plan.id
@@ -90,7 +91,7 @@ type Items = {
   meters: { connection: Connection }
   section: { title: string }
   chat: ChatData
-  counts: { working: number; waiting: number; done: number; live: boolean }
+  counts: { working: number; waiting: number; done: number; lit: boolean }
   all: { open: () => void }
   notice: NoticeData
   plans: { value: string; open: boolean; toggle: () => void }
@@ -121,6 +122,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   browser?: () => void
 } & SwipeActions): ListItem<Items>[] {
   const live = link === 'live'
+  const lit = isLit(link)
   const projects = state?.projects ?? []
   const items: ListItem<Items>[] = []
   const banner = bannerOf(link, connection.retry, browser)
@@ -148,11 +150,11 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   const order = state?.host.accounts ?? []
   const limits = Object.entries(state?.claude.limits ?? {}).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
   if (limits.length > 0) items.push({ type: 'section', key: 'section:limits', data: { title: 'Limits' } })
-  for (const [account, one] of limits) items.push({ type: 'account', key: `account:${account}`, data: accountData(account, one, state!, live, now) })
+  for (const [account, one] of limits) items.push({ type: 'account', key: `account:${account}`, data: accountData(account, one, state!, lit, now) })
   const spend = spendOf(state?.claude.usage, order, range)
   if (spend) {
     items.push({ type: 'section', key: 'section:spend', data: { title: 'Spent' } })
-    items.push({ type: 'spend', key: 'spend', data: { spend, range, names: spend.accounts.map(({ id }) => loginName(state!, id)), live, setRange } })
+    items.push({ type: 'spend', key: 'spend', data: { spend, range, names: spend.accounts.map(({ id }) => loginName(state!, id)), live: lit, setRange } })
   }
 
   const working = chats.filter(isWorking)
@@ -160,7 +162,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   items.push({
     type: 'counts',
     key: 'counts',
-    data: { working: working.length, waiting: waiting.length, done: chats.filter((session) => stateOf(session.claude!).tint === stateColor.done).length, live },
+    data: { working: working.length, waiting: waiting.length, done: chats.filter((session) => stateOf(session.claude!).tint === stateColor.done).length, lit },
   })
   rows('working', working.slice(0, WORKING_SHOWN))
   items.push({ type: 'all', key: 'all', data: { open: openAll } })
@@ -220,10 +222,10 @@ function Tiles({ connection }: Items['tiles']) {
   const stats = useWhileShown(connection, connection.stats)
   const history = useWhileShown(connection, connection.history)
   const link = useSyncExternalStore(connection.subscribe, connection.link)
-  const dim = link !== 'live'
+  const dim = !isLit(link)
   const now = useNow(5000, dim)
   if (!stats) {
-    const coming = link === 'live' || link === 'connecting'
+    const coming = isLit(link) || link === 'connecting'
     return <Notice words={coming ? 'Waiting for the numbers…' : 'No numbers without a connection'} busy={coming} />
   }
   const { cpu, gpu, load } = stats
@@ -277,7 +279,7 @@ function Meters({ connection }: Items['meters']) {
   const pct = mem.total > 0 ? (used / mem.total) * 100 : 0
   return (
     <View layout={{ paddingHorizontal: space.md, paddingTop: space.sm }}>
-      <View style={{ ...panel, opacity: link === 'live' ? 1 : DIM }} layout={{ borderWidth: 1, padding: space.lg, gap: space.md }}>
+      <View style={{ ...panel, opacity: isLit(link) ? 1 : DIM }} layout={{ borderWidth: 1, padding: space.lg, gap: space.md }}>
         <Meter label="Memory" value={usedOf(used, mem.total)} pct={pct} tint={levelTint(pct, 75, 90)} />
         {disks?.map(diskMeter)}
         {battery && batteryMeter(battery)}
@@ -286,7 +288,7 @@ function Meters({ connection }: Items['meters']) {
   )
 }
 
-function Counts({ working, waiting, done, live }: Items['counts']) {
+function Counts({ working, waiting, done, lit }: Items['counts']) {
   const cells = [
     { word: 'Working', count: working, tint: color.text },
     { word: 'Waiting', count: waiting, tint: waiting > 0 ? color.amber : color.text },
@@ -295,7 +297,7 @@ function Counts({ working, waiting, done, live }: Items['counts']) {
   return (
     <View layout={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
       <Accessible label={cells.map((cell) => `${cell.count} ${cell.word.toLowerCase()}`).join(', ')} role="text" style={{ cornerRadius: radius.card }}>
-        <View style={{ ...panel, opacity: live ? 1 : DIM }} layout={{ borderWidth: 1, flexDirection: 'row', paddingVertical: space.md }}>
+        <View style={{ ...panel, opacity: lit ? 1 : DIM }} layout={{ borderWidth: 1, flexDirection: 'row', paddingVertical: space.md }}>
           {cells.map((cell) => (
             <View key={cell.word} layout={{ flex: 1, alignItems: 'center', gap: 2 }}>
               <RichText runs={[{ text: String(cell.count), code: true, bold: true }]} size={type.title.fontSize} lineHeight={type.title.lineHeight} color={cell.tint} isUserInteractionEnabled={false} />

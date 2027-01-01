@@ -7,6 +7,7 @@ import type { SseEvent } from './sse';
 import { withSample } from './stats';
 
 export const SAVE_EVERY = 30_000;
+export const SLOW_AFTER = 4_000;
 
 const NO_SESSIONS: Session[] = [];
 
@@ -21,6 +22,9 @@ export function createConnection(ports: Ports): Connection {
   let storedAt: number | null = null;
   let stats: Stats | null = null;
   let history: StatsHistory | null = null;
+  let slow = false;
+  let away = false;
+  let cancelSlow = () => {};
   let unsubscribe = () => {};
 
   const statsListeners = new Set<() => void>();
@@ -28,6 +32,15 @@ export function createConnection(ports: Ports): Connection {
 
   const notify = () => {
     for (const fn of [...listeners]) fn();
+  };
+  const waitSlow = () => {
+    cancelSlow();
+    slow = false;
+    if (status !== 'connecting') return;
+    cancelSlow = ports.after(SLOW_AFTER, () => {
+      slow = true;
+      notify();
+    });
   };
   const setStats = (next: Stats | null, past: StatsHistory | null) => {
     if (next === stats && past === history) return;
@@ -38,6 +51,7 @@ export function createConnection(ports: Ports): Connection {
   const save = () => {
     if (url === null || state === null || seenAt === null || seenAt === storedAt) return;
     cache.saveState(url, state, seenAt);
+    if (stats) cache.saveStats(url, stats);
     storedAt = seenAt;
   };
   const adopt = (next: string | null) => {
@@ -47,7 +61,7 @@ export function createConnection(ports: Ports): Connection {
     state = saved?.value ?? null;
     seenAt = saved?.at ?? null;
     storedAt = seenAt;
-    setStats(null, null);
+    setStats(next === null ? null : cache.stats(next), null);
     notify();
   };
   const take = (next: DashState, nextSeq: number): Verdict => {
@@ -98,6 +112,7 @@ export function createConnection(ports: Ports): Connection {
     onStatus(next) {
       if (status === 'live') save();
       status = next;
+      waitSlow();
       notify();
     },
   });
@@ -107,6 +122,7 @@ export function createConnection(ports: Ports): Connection {
     sessions: () => state?.runtime.sessions ?? NO_SESSIONS,
     state: () => state,
     savedAt: () => (status === 'live' ? null : seenAt),
+    slow: () => slow,
     stats: () => stats,
     history: () => history,
     subscribe(fn) {
@@ -127,16 +143,24 @@ export function createConnection(ports: Ports): Connection {
         planListeners.delete(fn);
       };
     },
-    start() {
+    start(from) {
       unsubscribe();
       unsubscribe = ports.phase.onChange(phase => {
         if (phase === 'background') save();
+        else if (away && status === 'connecting') {
+          waitSlow();
+          notify();
+        }
+        away = phase === 'background';
       });
+      if (from !== undefined) adopt(from);
+      waitSlow();
       follower.start();
     },
     stop() {
       unsubscribe();
       follower.stop();
+      cancelSlow();
     },
     retry: () => follower.retry(),
   };

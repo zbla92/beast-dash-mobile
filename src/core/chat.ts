@@ -200,6 +200,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
   let page: TranscriptPage | null = null;
   let savedAt: number | null = null;
   let caughtUp = false;
+  let lost = false;
   let readError: string | null = null;
   let older: 'loading' | 'failed' | null = null;
 
@@ -238,9 +239,18 @@ export function createChat(name: string, parts: ChatParts): Chat {
 
   const tasksOf = memo(workTasks);
 
+  restore();
   let state = compose();
 
   const stream = parts.stream({ session: name, onEvent, onStatus, onClock });
+
+  function restore(): void {
+    const saved = cache.read(name);
+    if (!saved || saved.value.turns?.some(turn => (turn.ts ?? 0) < (parts.from ?? 0))) return;
+    page = saved.value;
+    savedAt = saved.at;
+    history = withPage(NO_HISTORY, saved.value);
+  }
 
   function session(): Session | undefined {
     return connection.sessions().find(one => one.name === name);
@@ -274,6 +284,8 @@ export function createChat(name: string, parts: ChatParts): Chat {
       ahead = undefined;
     }
     const working = live.up ? live.state === 'working' || !!live.turn : claude?.state === 'working' && !streams();
+    const known = ['live', 'stale'].includes(connection.link());
+    const remembered = known && link !== 'live' && claude?.state === 'working';
     return {
       name,
       link,
@@ -281,6 +293,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
       loaded: page !== null,
       savedAt,
       caughtUp,
+      slow: lost && connection.link() === 'live',
       error: live.error ?? readError,
       sessionId: page?.sessionId ?? null,
       cwd: page?.cwd ?? null,
@@ -288,8 +301,9 @@ export function createChat(name: string, parts: ChatParts): Chat {
       older: olderState(),
       live: liveAnswer(turns),
       working: link === 'live' && working,
+      remembered,
       since: (live.state === 'working' ? live.since : null) ?? live.turn?.startedAt ?? (streams() ? null : (claude?.since ?? null)),
-      background: link === 'live' && !working ? backgroundOf(claude) : null,
+      background: known && !(link === 'live' && working) && !remembered ? backgroundOf(claude) : null,
       tasks: link === 'live' && live.up ? tasksOf(live.tasks, live.stopTask, outbox.taskStops(name)) : NO_TASKS,
       toolRunning: link === 'live' && live.up && !!live.turn && toolsOf(live.turn.steps).some(tool => !tool.done),
       asks: asksOf(live.heard ? live.pending : pendingOf(claude?.ask), dash?.secrets, dash?.problems),
@@ -361,6 +375,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
   }
 
   function onStatus(status: FollowStatus): void {
+    lost = status === 'offline';
     if (status === 'live') return;
     live = dropLive(live);
     if (status === 'unpaired') connection.retry();
@@ -580,14 +595,6 @@ export function createChat(name: string, parts: ChatParts): Chat {
       opened = true;
       seen = false;
       awaySince = ports.phase.current() === 'background' ? ports.now() : null;
-      if (!page) {
-        const saved = cache.read(name);
-        if (saved && !saved.value.turns?.some(turn => (turn.ts ?? 0) < (parts.from ?? 0))) {
-          page = saved.value;
-          savedAt = saved.at;
-          history = withPage(NO_HISTORY, saved.value);
-        }
-      }
       stops = [
         connection.subscribe(onConnection),
         ports.phase.onChange(onPhase),

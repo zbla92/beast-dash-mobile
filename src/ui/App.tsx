@@ -780,7 +780,7 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
       (saved) => {
         if (saved) use(saved)
         else setServer(null)
-        store.connection.start()
+        store.connection.start(saved?.url)
       },
       () => setUnreadable(true),
     )
@@ -837,7 +837,7 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
           if (server === null) news.firstRun()
           use(next)
           setUnpaired(false)
-          store.connection.start()
+          store.connection.start(next.url)
           store.connection.retry()
         }}
         onDemo={server === null ? onDemo : undefined}

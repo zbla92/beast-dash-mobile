@@ -87,12 +87,13 @@ export interface Connection {
   sessions(): Session[];
   state(): DashState | null;
   savedAt(): number | null;
+  slow(): boolean;
   stats(): Stats | null;
   history(): StatsHistory | null;
   subscribe(fn: () => void): () => void;
   subscribeStats(fn: () => void): () => void;
   onPlan(fn: (event: PlanEvent) => void): () => void;
-  start(): void;
+  start(url?: string): void;
   stop(): void;
   retry(): void;
 }
@@ -127,6 +128,7 @@ export interface ChatState {
   loaded: boolean;
   savedAt: number | null;
   caughtUp: boolean;
+  slow: boolean;
   error: string | null;
   sessionId: string | null;
   cwd: string | null;
@@ -134,6 +136,7 @@ export interface ChatState {
   older: OlderState;
   live: LiveAnswer | null;
   working: boolean;
+  remembered: boolean;
   since: number | null;
   background: BackgroundWork | null;
   tasks: WorkTask[];

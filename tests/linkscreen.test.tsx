@@ -72,7 +72,7 @@ const reconciler = createReconciler({
   removeChild: drop, removeChildFromContainer: drop,
   clearContainer: (root: Node) => { root.children = [] },
   commitUpdate: (node: Node, _type: string, _before: unknown, props: Node['props']) => { node.props = props },
-  finalizeInitialChildren: () => false, getRootHostContext: () => ({}), getChildHostContext: (parent: unknown) => parent, getPublicInstance: (node: Node) => Object.assign(node, { setTranslation: nothing }),
+  finalizeInitialChildren: () => false, getRootHostContext: () => ({}), getChildHostContext: (parent: unknown) => parent, getPublicInstance: (node: Node) => Object.assign(node, { setTranslation: nothing, setScale: nothing, animate: () => ({ startAnimation: nothing }), animateSpring: () => ({ startAnimation: nothing }) }),
   prepareForCommit: () => null, resetAfterCommit: nothing, detachDeletedInstance: nothing, preparePortalMount: nothing,
   scheduleTimeout: setTimeout, cancelTimeout: clearTimeout, scheduleMicrotask: queueMicrotask,
   setCurrentUpdatePriority: nothing, getCurrentUpdatePriority: () => 32, resolveUpdatePriority: () => 32,

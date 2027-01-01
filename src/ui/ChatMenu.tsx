@@ -11,6 +11,7 @@ import type { Write, WriteResult } from '../core/outbox'
 import type { Report } from '../core/report'
 import SHARED_CHAT from '../core/shared-chat.cjs'
 import { chatName } from './Chats'
+import { isLit } from './chatChrome'
 import { Avatar, Field, Group, GroupRow, LinkState, PillButton, useCopied } from './kit'
 import { unfinished } from './next'
 import { ReportAnswer } from './ReportAnswer'
@@ -135,7 +136,7 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
       <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
         <ScrollViewContent layout={{ padding: space.md }}>
           <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, marginBottom: space.lg }}>
-            <Avatar project={project} size={36} live={link === 'live'} />
+            <Avatar project={project} size={36} live={isLit(link)} />
             <View layout={{ flex: 1, gap: 2 }}>
               <Text {...type.headline} color={color.text} numberOfLines={2}>{title}</Text>
               <View layout={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 }}>

@@ -7,6 +7,7 @@ import type { News } from '../core/news'
 import type { Updates } from '../core/updates'
 import type { Write } from '../core/outbox'
 import type { Plans as PlanStore } from '../core/plans'
+import { isLit } from './chatChrome'
 import { Chats } from './Chats'
 import { Appear, BottomFade, DemoMark, Float, Icon, IconButton, LiveCapsule, NextCapsule, TopItems } from './kit'
 import type { IconName } from './icons'
@@ -103,6 +104,7 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
   const sessions = useSyncExternalStore(connection.subscribe, connection.sessions)
   const link = useSyncExternalStore(connection.subscribe, connection.link)
   const savedAt = useSyncExternalStore(connection.subscribe, connection.savedAt)
+  const slow = useSyncExternalStore(connection.subscribe, connection.slow)
   const updated = useSyncExternalStore(news.subscribe, news.unread) && !onLeaveDemo
   const update = useSyncExternalStore(updates.subscribe, updates.status).kind
   const [tab, setTab] = useState<HomeTab>(() => tabs.find((one) => one.key === kv.get(TAB_KEY))?.key ?? 'overview')
@@ -134,7 +136,7 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
   }, [tab])
 
   const waiting = nextWaiting(sessions, state?.projects ?? [])
-  const counts: Record<HomeTab, number> = { overview: 0, chats: link === 'live' ? waiting.count : 0 }
+  const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) ? waiting.count : 0 }
 
   const content: Record<HomeTab, () => ReactNode> = {
     overview: () => (
@@ -158,11 +160,11 @@ export function Home({ connection, plans, kv, news, updates, server, write, onOp
         </View>
       ))}
       <TopItems>
-        {onLeaveDemo ? <DemoMark short={tight} onLeave={onLeaveDemo} /> : <LiveCapsule link={link} savedAt={savedAt} mark />}
+        {onLeaveDemo ? <DemoMark short={tight} onLeave={onLeaveDemo} /> : <LiveCapsule link={link} savedAt={savedAt} slow={slow} short={tight} mark />}
         <View layout={{ flex: 1 }} />
         <NextCapsule
           count={counts.chats}
-          word={tight || onLeaveDemo ? undefined : 'waiting'}
+          word={tight || slow || onLeaveDemo ? undefined : 'waiting'}
           onPress={() => {
             BDChrome.haptic('light')
             if (waiting.name !== null) onOpen(waiting.name)

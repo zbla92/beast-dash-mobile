@@ -8,7 +8,7 @@ import { DEMO_SERVER } from '../core/demo'
 import { dashboardUrl, killChat } from '../core/newchat'
 import { iconOf } from '../core/icons'
 import type { Write } from '../core/outbox'
-import { isBlocked, linkWords } from './chatChrome'
+import { isBlocked, isLit, linkWords } from './chatChrome'
 import { Avatar, Banner, SectionLabel, Tag, TITLE_INSET, useNow, useRowFill } from './kit'
 import { isWorking, listOrder, needsYou, stateOf } from './next'
 import { openLink } from './rows/actions'
@@ -58,6 +58,7 @@ export type ChatData = {
   icon: string
   project: Project | null
   live: boolean
+  lit: boolean
   need: boolean
   first: boolean
   last: boolean
@@ -126,6 +127,7 @@ export function chatData(session: Session, projects: Project[], { link, savedAt,
     icon: iconOf(project) ?? '',
     project,
     live,
+    lit: isLit(link),
     need: needsYou(claude),
     first,
     last,
@@ -177,16 +179,16 @@ export function sameItem(before: { data: object }, after: { data: object }): boo
   return Object.entries(before.data).every(([key, value]) => typeof value === 'function' || (typeof value === 'object' && value !== null) || next[key] === value)
 }
 
-export function ChatRow({ title, where, word, tint, preview, age, project, live, need, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
+export function ChatRow({ title, where, word, tint, preview, age, project, live, lit, need, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
   const tap = useMemo(() => new TapGestureRecognizer(), [])
   const { fill, holds } = useRowFill()
   tap.onTap = () => open()
-  const loud = live && need
+  const loud = lit && need
   const corners = bare ? {} : cornersOf(first, last)
   const name = where.length > NAME_LENGTH ? `${where.slice(0, NAME_LENGTH - 1)}…` : where
   const second = error ? [<Text key="error" {...type.sub} color={color.red} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{error}</Text>] : [
-    loud ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={live ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
-    name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={live ? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
+    loud ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={lit ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
+    name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={lit ? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
     preview ? <Text key="preview" {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{preview}</Text> : null,
   ].filter((part) => part !== null)
   return (
@@ -198,10 +200,10 @@ export function ChatRow({ title, where, word, tint, preview, age, project, live,
           layout={{ minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
         >
           {!bare && <Outline first={first} last={last} />}
-          <Avatar project={project} size={36} state={{ word, tint }} live={live} />
+          <Avatar project={project} size={36} state={{ word, tint }} live={lit} still={!live} />
           <View layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingRight: 14, paddingVertical: space.sm }}>
             <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: type.rowTitle.lineHeight }}>
-              <Text {...type.rowTitle} color={live ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
+              <Text {...type.rowTitle} color={lit ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
               {loud ? (
                 <Tag word={word} color={tint} />
               ) : (

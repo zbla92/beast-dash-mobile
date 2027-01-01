@@ -68,6 +68,7 @@ function Working({ since, tasks, toolRunning, onStop }: { since: number | null; 
 
 function Background({ work }: { work: BackgroundWork }) {
   const now = useNow(1000, true, work.since)
+  const { connected } = useContext(ChatLive)
   const [open, setOpen] = useState(false)
   const words = backgroundText(work)
   const expands = work.items.length > 0
@@ -80,7 +81,7 @@ function Background({ work }: { work: BackgroundWork }) {
           layout={{ minHeight: 44, justifyContent: 'center', gap: space.xs, paddingHorizontal: 14, paddingVertical: space.sm }}
         >
           <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <Spinner color={color.muted} size={14} lineWidth={2} animating />
+            <Spinner color={color.muted} size={14} lineWidth={2} animating={connected} />
             <View layout={{ flexShrink: 1 }}>
               <RichText runs={[{ text: words }]} size={type.sub.fontSize} lineHeight={type.sub.lineHeight} color={color.text} />
             </View>
