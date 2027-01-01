@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010109,
+    date: '1 January 2027',
+    items: [
+      { title: 'A tighter Mission Control', text: 'Every limit is one line, so the card is less than half as tall. Under the title you see how many chats need you, work and are done.' },
+      { title: 'Chats before the computer', text: 'The chats that need you come first, then the working ones and the plans. The computer and the spending are below them.' },
+    ],
+  },
+  {
     build: 27010108,
     date: '1 January 2027',
     items: [
