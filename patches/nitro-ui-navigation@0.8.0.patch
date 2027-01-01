@@ -1,5 +1,5 @@
 diff --git a/Sources/NitroUINavigation/HybridNavigationStack.swift b/Sources/NitroUINavigation/HybridNavigationStack.swift
-index 3f398a1c259d21b4ef8f6a4cc2d1b8ad757775d4..0e3dec197b477636945ec8f7478279b6c75e3b2b 100644
+index 3f398a1c259d21b4ef8f6a4cc2d1b8ad757775d4..44565ab2ddb7dfce3fa7442625008a49134ea7ea 100644
 --- a/Sources/NitroUINavigation/HybridNavigationStack.swift
 +++ b/Sources/NitroUINavigation/HybridNavigationStack.swift
 @@ -21,6 +21,8 @@ final class HybridNavigationStack: HybridNavigationStackSpec {
@@ -43,7 +43,21 @@ index 3f398a1c259d21b4ef8f6a4cc2d1b8ad757775d4..0e3dec197b477636945ec8f7478279b6
      navigationController.setViewControllers(controllers, animated: animated)
      updateModals(animated: animated)
    }
-@@ -177,6 +192,10 @@ final class HybridNavigationStack: HybridNavigationStackSpec {
+@@ -164,9 +179,11 @@ final class HybridNavigationStack: HybridNavigationStackSpec {
+   }
+ 
+   private func didDismissModal(_ controller: UIViewController) {
+-    let index = presentedModals.firstIndex(where: { $0.controller === controller })!
+-    let position = screens.firstIndex(where: { $0 === presentedModals[index].screen })!
++    // JS can remove the screen of a sheet that the user is swiping away, and then there is nothing left to pop.
++    guard let index = presentedModals.firstIndex(where: { $0.controller === controller }) else { return }
++    let position = screens.firstIndex(where: { $0 === presentedModals[index].screen })
+     presentedModals.removeLast(presentedModals.count - index)
++    guard let position else { return }
+     let removed = Array(screens.dropFirst(position))
+     for screen in removed { screen.parentReference = nil }
+     screens.removeLast(removed.count)
+@@ -177,6 +194,10 @@ final class HybridNavigationStack: HybridNavigationStackSpec {
      let count = navigationController.viewControllers.count
      let removedCount = expectedCount - count
      expectedCount = count
@@ -54,3 +68,19 @@ index 3f398a1c259d21b4ef8f6a4cc2d1b8ad757775d4..0e3dec197b477636945ec8f7478279b6
      guard removedCount > 0 else { return }
      notifyPop(removedCount)
    }
+diff --git a/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationStack.kt b/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationStack.kt
+index e3f49a73e386ffde84756e68f267c9c10a1e71bf..f2cc0278902952033a001eba36f3acf30fd584b4 100644
+--- a/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationStack.kt
++++ b/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationStack.kt
+@@ -520,6 +520,11 @@ private constructor(
+   private fun didDismissModal(sheet: ModalSheet) {
+     val index = presentedModals.indexOf(sheet)
+     val position = screens.indexOf(sheet.screen)
++    // JS can remove the screen of a sheet that the user is swiping away, and then there is nothing left to pop.
++    if (index == -1 || position == -1) {
++      presentedModals.remove(sheet)
++      return
++    }
+     while (presentedModals.size > index) presentedModals.removeAt(presentedModals.lastIndex)
+     val removed = screens.drop(position)
+     for (screen in removed) {
