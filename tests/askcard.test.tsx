@@ -435,6 +435,17 @@ test('a secret is typed hidden in the app and leaves the draft empty', async () 
   expect(p.core.draft(S, 's:abc')).toEqual({ picks: [], note: '' })
 })
 
+test('a problem says how many times it happened, above one', () => {
+  const p = phone()
+  const card = (count?: number) => p.draw(asksOf(S, [], [], [{ id: '1', kind: 'login', session: S, text: 'Log in again', at: Date.now(), count }])[0]!)
+  card(3)
+  expect(p.says('3 times')).toBe(true)
+  card(1)
+  expect(p.says('1 times')).toBe(false)
+  card()
+  expect(p.says('1 times')).toBe(false)
+})
+
 test('a secret can come from another project and be kept for all of them', async () => {
   const p = phone()
   const cards = asksOf(S, [], [{ id: 'abc', kind: 'secret', session: S, name: 'API_KEY', file: '/p/.env', keep: true, all: false, others: [{ project: '/shop', name: 'shop' }], at: Date.now() }])

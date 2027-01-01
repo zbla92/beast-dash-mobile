@@ -241,6 +241,7 @@ export interface SecretAsk extends AskBase {
 
 export interface ProblemAsk extends AskBase {
   kind: 'problem';
+  count: number;
 }
 
 export type PendingAsk = PermissionAsk | QuestionAsk | PlanAsk | SecretAsk | ProblemAsk;
@@ -466,6 +467,7 @@ export interface ProblemCard {
   cwd?: string | null;
   at: number;
   seen?: boolean;
+  count?: number;
 }
 
 export type PatchOp = [path: (string | number)[]] | [path: (string | number)[], value: unknown];

@@ -43,16 +43,18 @@ const warned = new Set<string>()
 function Header({ ask }: { ask: PendingAsk }) {
   const { tint, icon } = looks[ask.kind]
   const title = ask.kind === 'secret' ? ask.what : looks[ask.kind].title
+  const times = ask.kind === 'problem' && ask.count > 1 ? `${ask.count} times` : null
   const [age, setAge] = useState(() => ageText(ask.at, Date.now()))
   useEffect(() => {
     const timer = setInterval(() => setAge(ageText(ask.at, Date.now())), 1000)
     return () => clearInterval(timer)
   }, [ask.at])
   return (
-    <Accessible label={[title, age].filter(Boolean).join(', ')} role="header">
+    <Accessible label={[title, times, age].filter(Boolean).join(', ')} role="header">
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Icon name={icon} size={16} color={tint} />
         <Text {...type.sub} fontWeight={weight('bold')} color={color.text} layout={{ flex: 1 }}>{title}</Text>
+        {times ? <Text {...type.sub} color={color.dim}>{times}</Text> : null}
         <RichText runs={[{ text: age, code: true }]} size={type.monoSm.fontSize} lineHeight={type.monoSm.lineHeight} color={color.dim} isUserInteractionEnabled={false} />
       </View>
     </Accessible>

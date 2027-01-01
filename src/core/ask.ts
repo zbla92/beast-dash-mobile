@@ -150,7 +150,7 @@ export function asksOf(
       })),
     ...problems
       .filter(card => card.session === session && !card.seen)
-      .map((card): PendingAsk => ({ kind: 'problem', rid: `p:${card.id}`, at: card.at, what: card.text })),
+      .map((card): PendingAsk => ({ kind: 'problem', rid: `p:${card.id}`, at: card.at, what: card.text, count: card.count ?? 1 })),
   ].sort((a, b) => a.at - b.at);
 }
 
