@@ -88,7 +88,8 @@ has. An update that does not start is rolled back.
 1. Raise `versionCode` and add the entry to `RELEASES` as for an upload, and commit.
 2. `scripts/update.sh build` bundles Android here and iOS on the Mac, and signs both into `build/update`. It stops when
    native code, a native package or the static framework changed since the last store build: that needs a store build.
-3. `scripts/update.sh publish` puts the file on GitHub as release `js-<versionCode>`. With `GH` it uses another `gh`.
+3. `scripts/update.sh publish` puts the file on GitHub as release `js-<versionCode>` with the notes from `news.ts`, and
+   GitHub announces it in Slack. With `GH` it uses another `gh`.
 4. Copy `build/update/app-update.json` to the root of beast-dashboard, commit it, and release the dashboard.
 
 `app-update.json` also names the newest store build of each platform. A phone with an older one is sent to TestFlight or

@@ -33,9 +33,9 @@ if [ "$1" = build ]; then
   echo "Ready: $OUT"
 else
   [ -f "$OUT/commit" ] || { echo "No update: run scripts/update.sh build first" >&2; exit 1; }
+  bun scripts/release-notes.ts "${TAG#js-}" js > "$OUT/notes.md"
   git push origin "$(cat "$OUT/commit"):refs/tags/$TAG"
-  "${GH:-gh}" release create "$TAG" --verify-tag --latest=false --title "JavaScript ${TAG#js-}" \
-    --notes "The JavaScript of build ${TAG#js-} for apps that are already installed. A dashboard hands it to its paired phones." \
+  "${GH:-gh}" release create "$TAG" --verify-tag --latest=false --title "0.3.0 (${TAG#js-})" --notes-file "$OUT/notes.md" \
     "$OUT/app-updates.json.gz"
   echo "Now commit $OUT/app-update.json to the root of beast-dashboard and release it"
 fi
