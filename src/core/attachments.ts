@@ -1,6 +1,6 @@
 import type { OutboxItem, Server } from './contract'
 
-export const UPLOAD_MAX = 100e6
+export const UPLOAD_MAX = 500e6
 
 export interface PickedFile {
   uri: string

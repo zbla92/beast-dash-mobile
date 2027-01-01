@@ -13,7 +13,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const LONG = 'claude-atlas-shop', HUGE = 'claude-tide-table', LIVE = 'claude-atlas-shop-wt-search', CLEARED = 'claude-chat-260106-1120', ASKING = 'claude-atlas-api';
 const TOKEN = 'fixture-token-'.padEnd(43, '0'), CODE = 'BEAST234';
 const REFUSED_CODES = { EXPD2345: [400, 'Wrong or expired code'], FULL2345: [409, 'Already 30 devices, remove one first'] };
-const WRONG_CODES_MAX = 30, UPLOAD_MAX = 100e6, WARM_MS = 500;
+const WRONG_CODES_MAX = 30, UPLOAD_MAX = 500e6, WARM_MS = 500;
 const LONG_TURNS = 2000, CLEAR_AT = 1200, HUGE_SIZE = 200 * 1024;
 const DELTA_MS = 40, DELTA_CHARS = 9, STATS_MS = 3e3;
 

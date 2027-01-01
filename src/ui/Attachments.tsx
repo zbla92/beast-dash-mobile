@@ -19,9 +19,9 @@ export async function attachCopied(attachments: Attachments, media: Pickers, cop
   if (kept.some((one) => one.status === 'rejected')) throw new Error(copied.length > 1 ? 'Not everything could be pasted' : 'This could not be pasted')
 }
 
-type Tray = { media: Pickers | null; error: string | null }
+type Tray = { media: Pickers | null; error: string | null; reading: boolean }
 
-const closed: Tray = { media: null, error: null }
+const closed: Tray = { media: null, error: null, reading: false }
 
 function createTray() {
   let state = closed
@@ -52,6 +52,7 @@ export const sizeOf = (bytes: number) =>(bytes >= 1e6 ? `${(bytes / 1e6).toFixed
 const THUMB = 40
 const THUMB_PIXELS = THUMB * 3
 const SHOWN = /^image\/(jpeg|png|gif|webp)$/
+const iconOf = (mime: string) => (mime.startsWith('video/') ? 'play' : 'file')
 
 function Thumb({ uri }: { uri: string }) {
   const [loader] = useState(() => new ImageLoader(async () => {
@@ -79,7 +80,7 @@ function Chip({ item, attachments }: { item: Attachment; attachments: Attachment
           <Spinner color={color.cyan} size={14} lineWidth={2} animating />
         </Accessible>
       ) : (
-        (failed || !picture) && <Icon name={failed ? 'alert' : 'file'} size={16} color={failed ? color.red : color.muted} />
+        (failed || !picture) && <Icon name={failed ? 'alert' : iconOf(item.mime)} size={16} color={failed ? color.red : color.muted} />
       )}
       {failed ? (
         <View layout={{ flex: 1, paddingVertical: space.xs }}>
@@ -101,11 +102,17 @@ function Chip({ item, attachments }: { item: Attachment; attachments: Attachment
 export function AttachmentStrip({ attachments }: { attachments: Attachments }) {
   const items = useSyncExternalStore(attachments.subscribe, attachments.list)
   const tray = trayOf(attachments)
-  const { media, error } = useSyncExternalStore(tray.subscribe, tray.state)
-  if (!items.length && !media && error === null) return null
+  const { media, error, reading } = useSyncExternalStore(tray.subscribe, tray.state)
+  if (!items.length && !media && !reading && error === null) return null
   const pick = (from: () => Promise<PickedFile[] | void>) => () => {
-    tray.set(closed)
-    from().then((files) => files && attachments.add(files), (failure: unknown) => tray.set({ error: failure instanceof Error ? failure.message : 'Nothing was attached' }))
+    tray.set({ ...closed, reading: true })
+    from().then(
+      (files) => {
+        tray.set({ reading: false })
+        if (files) attachments.add(files)
+      },
+      (failure: unknown) => tray.set({ reading: false, error: failure instanceof Error ? failure.message : 'Nothing was attached' }),
+    )
   }
   return (
     <View layout={{ paddingHorizontal: space.md, paddingVertical: space.xs }}>
@@ -113,7 +120,7 @@ export function AttachmentStrip({ attachments }: { attachments: Attachments }) {
         <Appear>
           <View layout={{ flexDirection: 'row', gap: 6 }}>
             <View layout={{ flex: 1 }}>
-              <PillButton title="Photos" kind="secondary" size={44} icon="photo" onPress={pick(() => media.pickPhotos())} />
+              <PillButton title="Photos, videos" kind="secondary" size={44} icon="photo" onPress={pick(() => media.pickPhotos())} />
             </View>
             <View layout={{ flex: 1 }}>
               <PillButton title="Camera" kind="secondary" size={44} icon="camera" onPress={pick(() => media.takePhoto())} />
@@ -128,6 +135,12 @@ export function AttachmentStrip({ attachments }: { attachments: Attachments }) {
             </View>
           </View>
         </Appear>
+      )}
+      {reading && (
+        <View layout={{ minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Spinner color={color.cyan} size={14} lineWidth={2} animating />
+          <Text {...type.sub} color={color.dim} numberOfLines={1}>Getting the files…</Text>
+        </View>
       )}
       {error !== null && <Text {...type.sub} color={color.red} numberOfLines={2}>{error}</Text>}
       <View layout={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm }}>

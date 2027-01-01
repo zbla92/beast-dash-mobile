@@ -13,7 +13,7 @@ enum MediaPickers {
     let presenter = try presenter()
     let results: [PHPickerResult] = await withCheckedContinuation { continuation in
       var configuration = PHPickerConfiguration()
-      configuration.filter = .images
+      configuration.filter = .any(of: [.images, .videos])
       configuration.selectionLimit = 10
       let picker = PHPickerViewController(configuration: configuration)
       let handler = PhotoPickerDelegate { results in
@@ -80,15 +80,16 @@ enum MediaPickers {
   }
 
   private static func load(_ provider: NSItemProvider) async throws -> PickedFile {
-    let identifier = provider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true }
-      ?? UTType.image.identifier
-    let ext = UTType(identifier)?.preferredFilenameExtension ?? "jpg"
-    let name = "\(provider.suggestedName ?? "image").\(ext)"
+    let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+    let type = types.first { $0.conforms(to: .image) } ?? types.first { $0.conforms(to: .movie) } ?? .image
+    let isVideo = type.conforms(to: .movie)
+    let ext = type.preferredFilenameExtension ?? (isVideo ? "mov" : "jpg")
+    let name = "\(provider.suggestedName ?? (isVideo ? "video" : "image")).\(ext)"
     nonisolated(unsafe) let source = provider
     return try await withCheckedThrowingContinuation { continuation in
-      _ = source.loadFileRepresentation(forTypeIdentifier: identifier) { url, error in
+      _ = source.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
         guard let url else {
-          continuation.resume(throwing: error ?? RuntimeError("The photo could not be read"))
+          continuation.resume(throwing: error ?? RuntimeError("The \(isVideo ? "video" : "photo") could not be read"))
           return
         }
         continuation.resume(with: Result { try MediaFiles.keep(url, name: name) })

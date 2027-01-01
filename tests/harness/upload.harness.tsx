@@ -38,6 +38,15 @@ describe('BDMedia', () => {
     expect(media.fileSize(photo.uri)).toBe(0)
   }, PICK_TIMEOUT)
 
+  it('uploads a picked video of more than 100 MB', async () => {
+    const [video] = await media.pickPhotos()
+    if (!video) throw new Error('Pick the video of more than 100 MB')
+    expect(video.mime.startsWith('video/')).toBe(true)
+    expect(video.size).toBeGreaterThan(100e6)
+    await upload(video, `ext=mp4&name=${encodeURIComponent(video.name)}`)
+    media.discard(video.uri)
+  }, PICK_TIMEOUT)
+
   it('uploads a picked 60 MB file from disk', async () => {
     const [file] = await media.pickFiles()
     if (!file) throw new Error('Pick the 60 MB file')

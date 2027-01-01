@@ -22,7 +22,7 @@ class HybridBDMedia : HybridBDMediaSpec() {
   override fun pickPhotos(): Promise<Array<PickedFile>> = Promise.async {
     val uris = ActivityResults.launch(
       ActivityResultContracts.PickMultipleVisualMedia(10),
-      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
     )
     MediaFiles.keepAll(uris)
   }
