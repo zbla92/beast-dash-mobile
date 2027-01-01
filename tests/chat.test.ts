@@ -450,14 +450,17 @@ describe('a broken line', () => {
     const w = world({ saved });
     w.server.down = true;
     w.chat.open();
-    expect(w.chat.state()).toMatchObject({ link: 'connecting', loaded: true, savedAt: 5, working: false });
+    expect(w.chat.state()).toMatchObject({ link: 'connecting', loaded: true, savedAt: 5, caughtUp: false, working: false });
     expect(w.chat.state().turns).toHaveLength(1);
     await w.advance(100);
     expect(w.chat.state()).toMatchObject({ savedAt: 5, error: 'No answer' });
     w.server.down = false;
     w.write(saved.turns!);
     await w.advance(2_000);
-    expect(w.chat.state()).toMatchObject({ savedAt: null, error: null });
+    expect(w.chat.state()).toMatchObject({ savedAt: null, caughtUp: true, error: null });
+    w.chat.close();
+    w.chat.open();
+    expect(w.chat.state()).toMatchObject({ loaded: true, savedAt: null, caughtUp: false });
   });
 });
 

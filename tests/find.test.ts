@@ -158,7 +158,7 @@ describe('find in chat', () => {
       id: 'f1', role: 'assistant', ts: 1000, answered: true, dur: 5000,
       steps: [{ k: 'text', text: 'Worked on the cat.', fold: true }, tool('t9', 'cat notes'), { k: 'text', text: 'The cat is done.' }],
     }
-    const rows = rowsOf({ name: 'claude-fold', link: 'live', connected: true, loaded: true, savedAt: null, error: null, sessionId: null, cwd: null, turns: [turn], older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [] })
+    const rows = rowsOf({ name: 'claude-fold', link: 'live', connected: true, loaded: true, savedAt: null, caughtUp: true, error: null, sessionId: null, cwd: null, turns: [turn], older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [] })
     const [first] = search(null, rows, 'cat', false).hits
     expect(rows.find(row => row.key === first!.key)!.under).toBe('s:t9')
     expect(search(null, rows, 'cat', false).hits).toHaveLength(2)

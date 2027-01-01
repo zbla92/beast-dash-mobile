@@ -199,6 +199,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
   let history: History = NO_HISTORY;
   let page: TranscriptPage | null = null;
   let savedAt: number | null = null;
+  let caughtUp = false;
   let readError: string | null = null;
   let older: 'loading' | 'failed' | null = null;
 
@@ -279,6 +280,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
       connected: connection.link() === 'live',
       loaded: page !== null,
       savedAt,
+      caughtUp,
       error: live.error ?? readError,
       sessionId: page?.sessionId ?? null,
       cwd: page?.cwd ?? null,
@@ -466,6 +468,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
       cache.write(name, next, ports.now());
     }
     savedAt = null;
+    caughtUp = true;
     const isLastTry = settles >= SETTLE_AFTER.length;
     joinTranscript();
     handOver(() => isLastTry);
@@ -603,6 +606,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
       if (!opened) return;
       if (awaySince === null) leave();
       opened = false;
+      caughtUp = false;
       for (const stop of stops) stop();
       stops = [];
       if (streaming) stream.stop();

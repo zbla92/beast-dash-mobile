@@ -26,6 +26,7 @@ import { Chip, Composer, Measured } from './Composer'
 import { KeyboardInset } from './KeyboardInset'
 import { Appear, Banner, DemoMark, Icon, IconButton, NextCapsule, PillButton, TitleCapsule, TOP_INSET, TopItems } from './kit'
 import { nextWaiting } from './next'
+import { useOpening } from './opening'
 import { PlanRunLine } from './PlanRun'
 import { rowRenderers, type RowActions } from './rows'
 import { openLink } from './rows/actions'
@@ -343,9 +344,9 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   const dash = useSyncExternalStore(connection.subscribe, connection.state)
   const plan = planOf(useSyncExternalStore(plans.subscribe, plans.list), name)
   const answered = useSyncExternalStore(plans.subscribe, () => (plan ? plans.answered(plan.id) : 0))
-  const [following, setFollowing] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const latest = useRows(chat)
+  const { following, place, settled, moved, onDrag, onRest } = useOpening(chat, state, latest)
 
   useOpened(chat)
   useEffect(() => () => { Keyboard.dismiss() }, [chat])
@@ -368,7 +369,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   useEffect(() => {
     onBackTo?.(findOpen ? finds.close : undefined)
   }, [findOpen])
-  const find = useFind({ open: findOpen, rows, older: state.older, turns: state.turns.length, onOlder: () => void chat.older(), onJump: () => setFollowing(false) })
+  const find = useFind({ open: findOpen, rows, older: state.older, turns: state.turns.length, onOlder: () => void chat.older(), onJump: () => moved(false) })
   const header = find.open ? find.height : TOUCH
 
   useEffect(() => onTitle(title), [title])
@@ -403,9 +404,11 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
                 renderers={renderers}
                 onNearTop={() => void chat.older()}
                 following={following}
-                onFollowingChange={setFollowing}
+                onFollowingChange={settled}
                 topInset={safe.top + TOP_INSET - TOUCH + header + (questions > 0 ? TOUCH : 0)}
-                place={find.place}
+                place={find.place ?? place}
+                onDrag={onDrag}
+                onRest={onRest}
               />
             </FindContext.Provider>
           </ChatLive.Provider>
@@ -451,7 +454,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
           onOlder={() => void chat.older()}
           onQuestions={openQuestions}
         />
-        {toEnd && !find.open && <ToEnd working={state.working || state.background !== null} onPress={() => setFollowing(true)} />}
+        {toEnd && !find.open && <ToEnd working={state.working || state.background !== null} onPress={() => moved(true)} />}
         <View isUserInteractionEnabled={!find.open} style={{ opacity: find.open ? 0 : 1 }} layout={{ position: 'absolute', right: 0, bottom: 0, left: 0 }}>
           {removed ? <Removed draft={outbox.draft(name)} copy={copy} onBack={onBack} /> : (
             <Composer
@@ -469,7 +472,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
               answers={plan?.topic ? { count: answered, total: plan.waiting.length, send: plans.send, onOpen: openQuestions, onDiscard: () => plans.discard(plan.id) } : null}
               onSend={() => {
                 setNotice(null)
-                setFollowing(true)
+                moved(true)
               }}
               above={<>
                 {run.auto && <PlanRunLine plans={plans} name={name} run={run} topic={run.auto.topic} live={state.link === 'live'} again={!!plan} />}

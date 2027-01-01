@@ -126,6 +126,7 @@ export interface ChatState {
   connected: boolean;
   loaded: boolean;
   savedAt: number | null;
+  caughtUp: boolean;
   error: string | null;
   sessionId: string | null;
   cwd: string | null;
@@ -822,6 +823,7 @@ export interface Turn {
   newConversation?: boolean;
   answered?: boolean;
   took?: number;
+  replaced?: boolean;
 }
 
 export type Step = TextStep | ToolStep;

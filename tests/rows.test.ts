@@ -10,7 +10,7 @@ const state = (more: Partial<ChatState> = {}): ChatState => ({
   link: 'live',
   connected: true,
   loaded: true,
-  savedAt: null,
+  savedAt: null, caughtUp: true,
   error: null,
   sessionId: null,
   cwd: null,
@@ -276,6 +276,20 @@ describe('folded turn', () => {
     expect(closed('L8', [...list, say('Found it.')])).toEqual(['fold', 'Looking.', 'Found it.', ''])
     expect(closed('L8', [...list, say('Found it.'), tool('t2', 'Grep', { done: false })])).toEqual(['fold', 'Looking.', 'Found it.', 'Grep', ''])
     expect(closed('L9', [say('Looking.'), tool('t1', 'Read', { done: false }), say('Found it.')])).toEqual(['Looking.', 'Read', 'Found it.', ''])
+  })
+
+  test('puts updates that a newer one replaced under one line, and everything in them shows when it is open', () => {
+    const note = (id: string, more: Partial<Turn> = {}): Turn => ({ id, role: 'event', text: id, status: 'completed', ts: 1, ...more })
+    const update = (id: string, text: string, more: Partial<Turn> = {}): Turn => claude([aside(`Reading ${id}.`), tool(`t-${id}`, 'Read'), say(text)], { id, answered: true, ...more })
+    const old = { replaced: true }
+    const turns = [note('n1', old), update('a1', 'One.', old), note('n2', old), update('a2', 'Two.', old), note('n3'), update('a3', 'Three.')]
+    const rows = rowsOf(state({ turns }))
+    expect(labels(rows)).toEqual(['2 earlier updates', 'Worked · 1 step'])
+    expect(texts(unfolded(rows, () => false))).toEqual(['fold', 'n3', 'fold', 'Three.', ''])
+    expect(texts(unfolded(rows, id => id === 'u:n1'))).toEqual(['fold', 'n1', 'Reading a1.', 'Read', 'One.', 'n2', 'Reading a2.', 'Read', 'Two.', 'n3', 'fold', 'Three.', ''])
+    expect(unfolded(rowsOf(state({ turns: [note('n0', old), update('a0', 'Zero.', old), ...turns] })), id => id === 'u:n1').length).toBe(unfolded(rows, id => id === 'u:n1').length + 4)
+    const before = rowsOf(state({ turns: [note('n1'), update('a1', 'One.')] }))
+    expect(foldedAway(unfolded(before, () => false), rowsOf(state({ turns: turns.slice(0, 2).concat(turns.slice(4)) }))).map(copyTextOf)).toEqual(['n1', 'One.'])
   })
 
   test('keeps the keys of the live answer and tells which of its rows are folded away', () => {

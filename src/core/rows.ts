@@ -165,7 +165,8 @@ type Answering = { prefix: string; startedAt: number; turnId: string | null }
 
 const answering = new Map<string, Answering>()
 const prefixes = new Map<string, string>()
-const finished = new WeakMap<Turn, { prefix: string; rows: Row[] }>()
+const updatesOf = new Map<string, string>()
+const finished = new WeakMap<Turn, { prefix: string; under: string | undefined; rows: Row[] }>()
 
 function prefixOf(name: string, turn: Turn): string {
   const live = answering.get(name)
@@ -183,16 +184,36 @@ export function rowsOf(state: ChatState): Row[] {
     if (answering.get(state.name)?.prefix !== prefix) answering.set(state.name, { prefix, startedAt: live.startedAt, turnId: null })
   }
   const out: Row[] = []
-  for (const turn of state.turns) {
+  let updates: { turnId: string; id: string; count: number; rows: Row[] } | null = null
+  const putUpdates = () => {
+    if (!updates) return
+    const { turnId, id, count, rows } = updates
+    out.push(row(`${id}:fold`, 'fold', { turnId, id, label: `${count} earlier ${count === 1 ? 'update' : 'updates'}`, open: false }), ...rows)
+    updates = null
+  }
+  const idOf = (from: number) => {
+    const next = state.turns.findIndex((turn, index) => index > from && !turn.replaced)
+    const run = state.turns.slice(from, next < 0 ? undefined : next)
+    const id = run.map(turn => updatesOf.get(turn.id)).find(known => known) ?? `u:${run[0]!.id}`
+    for (const turn of run) updatesOf.set(turn.id, id)
+    return id
+  }
+  for (const [index, turn] of state.turns.entries()) {
     if (live && turn.role === 'assistant' && (turn.ts ?? 0) >= live.startedAt - LIVE_SLACK) continue
     const prefix = live ? prefixes.get(turn.id) ?? turn.id : prefixOf(state.name, turn)
+    if (turn.replaced) updates ??= { turnId: turn.id, id: idOf(index), count: 0, rows: [] }
+    else putUpdates()
+    const under = updates?.id
     let cached = finished.get(turn)
-    if (cached?.prefix !== prefix) {
-      cached = { prefix, rows: turnRows(turn, prefix) }
+    if (cached?.prefix !== prefix || cached.under !== under) {
+      const rows = turnRows(turn, prefix)
+      cached = { prefix, under, rows: under ? rows.flatMap(r => (r.kind === 'fold' ? [] : [{ ...r, under }])) : rows }
       finished.set(turn, cached)
     }
-    for (const r of cached.rows) out.push(r)
+    if (updates && turn.role === 'assistant') updates.count++
+    for (const r of cached.rows) (updates?.rows ?? out).push(r)
   }
+  putUpdates()
   for (const item of state.outbox) if (item.mode === 'now') out.push(row(`o:${item.id}`, 'outbox', { from: 'outbox', item }))
   if (live) out.push(...answerRows(answering.get(state.name)!.prefix, live.id, live.steps, null, true))
   for (const ask of state.asks) out.push(row(`ask:${ask.rid}`, 'ask', { ask, enabled: state.link === 'live', refusable: state.connected }))

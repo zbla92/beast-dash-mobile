@@ -141,7 +141,7 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
     return () => void listeners.delete(fn)
   }
   let state = {
-    name: S, link: 'live', connected: true, loaded: true, savedAt: null, error: null, sessionId: null, cwd: null, older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [],
+    name: S, link: 'live', connected: true, loaded: true, savedAt: null, caughtUp: true, error: null, sessionId: null, cwd: null, older: 'none', live: null, working: false, since: null, background: null, tasks: [], toolRunning: false, asks: [], queued: [], outbox: [],
     turns: [{ id: 't1', role: 'user', text: 'Hello', ts: 1 }],
     ...first,
   } as unknown as ChatState
@@ -587,6 +587,35 @@ test('a list that moves because its height changed keeps following the end', asy
   p.flush()
   expect(p.names()).not.toContain('Jump to latest')
   expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
+})
+
+test('an answered chat opens at my message, and the button to the end goes on from there', () => {
+  const turns = [{ id: 't1', role: 'user', text: 'Hello', ts: 1 }, { id: 'a1', role: 'assistant', ts: 2, answered: true, steps: [{ k: 'text', text: 'Hi', end: true }] }] as ChatState['turns']
+  const p = phone({ state: { turns } })
+  expect(p.list().props.anchorItem).toEqual({ type: 'user', key: 't1', alignment: 0 })
+  p.tap('Jump to latest')
+  expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
+  p.set({ turns: [...turns] })
+  expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
+})
+
+test('an answer that ends while I am at the end does not move me', () => {
+  const turns = [{ id: 't1', role: 'user', text: 'Hello', ts: 1 }, { id: 'a1', role: 'assistant', ts: 2, steps: [{ k: 'text', text: 'Hi' }] }] as ChatState['turns']
+  const p = phone({ state: { turns, working: true } })
+  p.set({ working: false, turns: [turns[0]!, { ...turns[1]!, answered: true } as ChatState['turns'][number]] })
+  expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
+})
+
+test('a chat that was opened from an old page goes where the fresh one says, unless I scrolled', () => {
+  const turns = [{ id: 't1', role: 'user', text: 'Hello', ts: 1 }, { id: 'a1', role: 'assistant', ts: 2, answered: true, steps: [{ k: 'text', text: 'Hi', end: true }] }] as ChatState['turns']
+  const p = phone({ state: { turns, caughtUp: false } })
+  expect(p.list().props.anchorItem).toMatchObject({ key: 't1' })
+  p.set({ working: true, caughtUp: true })
+  expect(p.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
+  const q = phone({ state: { turns, caughtUp: false } })
+  q.tap('Jump to latest')
+  q.set({ caughtUp: true, turns: [...turns, { ...turns[0]!, id: 't2' }, { ...turns[1]!, id: 'a2' }] as ChatState['turns'] })
+  expect(q.list().props.anchorItem).toMatchObject({ type: 'end', key: 'end' })
 })
 
 test('the list exists in every state of the chat', () => {
