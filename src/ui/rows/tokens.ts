@@ -66,6 +66,10 @@ export const color = {
   org6: '#f0c755',
 }
 
+const accountTints: Record<string, string> = { personal: color.green, company: color.accent }
+
+export const accountTint = (account: string): string => accountTints[account] ?? color.purple
+
 export const stateColor = {
   needsYou: color.amber,
   permission: color.orange,

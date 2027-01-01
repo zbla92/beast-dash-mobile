@@ -6,9 +6,9 @@ import type { Connection, Project } from '../core/contract'
 import { findProjects, loginFor, loginName, projectName, projectsInOrder, type Created, type NewChat as Creator } from '../core/newchat'
 import { Avatar, BottomFade, Field, Group, GroupRow, IconButton, LiveCapsule, PillButton, SectionLabel, TITLE_INSET, TopItems } from './kit'
 import { Press } from './rows/parts'
+import { accountTint } from './rows/tokens'
 import { color, radius, space, TOUCH, type } from './theme'
 
-const accountTints: Record<string, string> = { personal: color.green, company: color.accent }
 
 const ProjectRow = memo(function ProjectRow({ project, name, selected, live, onPick }: {
   project: Project
@@ -97,7 +97,7 @@ export function NewChat({ connection, creator, onOpen }: {
                             style={{ background: chosen ? color.accentSoft : undefined, borderColor: chosen ? color.accentEdge : color.line2, cornerRadius: radius.pill }}
                             layout={{ minHeight: 40, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg }}
                           >
-                            <View style={{ background: accountTints[account] ?? color.purple, cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
+                            <View style={{ background: accountTint(account), cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
                             <Text {...type.capsule} color={chosen ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text">{loginName(state, account)}</Text>
                           </View>
                         </Press>

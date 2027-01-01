@@ -12,7 +12,7 @@ import { isBlocked, isLit, linkWords } from './chatChrome'
 import { Avatar, Banner, SectionLabel, Tag, TITLE_INSET, useNow, useRowFill } from './kit'
 import { isWorking, listOrder, needsYou, stateOf } from './next'
 import { openLink } from './rows/actions'
-import { techGlyph, textScale, weight } from './rows/tokens'
+import { accountTint, techGlyph, textScale, weight } from './rows/tokens'
 import { cornersOf, Outline, swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
 import { color, radius, space, type } from './theme'
 
@@ -56,6 +56,7 @@ export type ChatData = {
   glyph: string
   org: string
   icon: string
+  owner: string | null
   project: Project | null
   live: boolean
   lit: boolean
@@ -125,6 +126,7 @@ export function chatData(session: Session, projects: Project[], { link, savedAt,
     glyph: techGlyph(project),
     org: project?.org ?? '',
     icon: iconOf(project) ?? '',
+    owner: claude.account ? accountTint(claude.account) : null,
     project,
     live,
     lit: isLit(link),
@@ -179,7 +181,7 @@ export function sameItem(before: { data: object }, after: { data: object }): boo
   return Object.entries(before.data).every(([key, value]) => typeof value === 'function' || (typeof value === 'object' && value !== null) || next[key] === value)
 }
 
-export function ChatRow({ title, where, word, tint, preview, age, project, live, lit, need, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
+export function ChatRow({ title, where, word, tint, preview, age, owner, project, live, lit, need, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
   const tap = useMemo(() => new TapGestureRecognizer(), [])
   const { fill, holds } = useRowFill()
   tap.onTap = () => open()
@@ -188,7 +190,7 @@ export function ChatRow({ title, where, word, tint, preview, age, project, live,
   const name = where.length > NAME_LENGTH ? `${where.slice(0, NAME_LENGTH - 1)}…` : where
   const second = error ? [<Text key="error" {...type.sub} color={color.red} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{error}</Text>] : [
     loud ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={lit ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
-    name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={lit ? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
+    name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={lit ? owner ?? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
     preview ? <Text key="preview" {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{preview}</Text> : null,
   ].filter((part) => part !== null)
   return (
@@ -199,6 +201,7 @@ export function ChatRow({ title, where, word, tint, preview, age, project, live,
           style={{ background: fill ?? color.surface, ...corners }}
           layout={{ minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
         >
+          {owner && <View style={{ background: owner, opacity: lit ? 1 : 0.5 }} layout={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 }} />}
           {!bare && <Outline first={first} last={last} />}
           <Avatar project={project} size={36} state={{ word, tint }} live={lit} still={!live} />
           <View layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingRight: 14, paddingVertical: space.sm }}>

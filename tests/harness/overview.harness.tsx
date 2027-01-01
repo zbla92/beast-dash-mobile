@@ -9,6 +9,7 @@ import { createPlans, type Plans } from '../../src/core/plans'
 import type { PushStatus } from '../../src/core/push'
 import { ports } from '../../src/platform/ports'
 import { App, type Device, type Routes } from '../../src/ui/App'
+import { pageAfter, pageOffset, type LimitCardsData } from '../../src/ui/LimitCards'
 import { columns, levelTint } from '../../src/ui/Meter'
 import { amount, limitData, Overview, overviewItems, OverviewShown, untilText } from '../../src/ui/Overview'
 import { color } from '../../src/ui/theme'
@@ -83,6 +84,8 @@ const itemsNow = (plansOpen = false) =>
     togglePlans: nothing,
     range: 'week',
     setRange: nothing,
+    limitsOf: null,
+    showLimitsOf: nothing,
     now: Date.now(),
     open: nothing,
     openPlan: nothing,
@@ -134,14 +137,18 @@ const overview = (seen: Connection, shown: boolean) => (
 )
 
 describe('overview', () => {
-  it('puts the machine, the limits, the spending and the chats in order, with the plans in one row', () => {
+  it('puts the limits first, the chats that need you right under them, then the machine, the spending and the chats, with the plans in one row', () => {
     const types = itemsNow().map((item) => item.type)
-    expect(types.slice(0, 3)).toEqual(['title', 'tiles', 'meters'])
+    expect(types.slice(0, 3)).toEqual(['title', 'limits', 'section'])
+    expect(itemsNow()[2]!.data).toEqual({ title: 'Needs you' })
+    expect(types.indexOf('chat')).toBeLessThan(types.indexOf('tiles'))
     expect(types.indexOf('counts')).toBeLessThan(types.indexOf('all'))
-    expect(types.lastIndexOf('account')).toBeLessThan(types.indexOf('spend'))
+    expect(types.indexOf('meters')).toBeLessThan(types.indexOf('spend'))
     expect(types.indexOf('spend')).toBeLessThan(types.indexOf('counts'))
     expect(types.at(-1)).toBe('plans')
-    expect(types.filter((type) => type === 'account')).toHaveLength(3)
+    const limits = itemsNow().find((item) => item.type === 'limits')!.data as LimitCardsData
+    expect(limits.accounts.map(({ account }) => account)).toEqual(['personal', 'work', 'codex'])
+    expect(limits.accounts[0]!.meters.map(({ tint }) => tint)).toEqual([color.green, color.green, color.green])
     expect(itemsNow(true).filter((item) => item.type === 'plan').map((item) => item.key)).toEqual(['plan:northwind-app/offline-orders', 'plan:atlas-api/webhooks'])
   })
 
@@ -153,6 +160,12 @@ describe('overview', () => {
     expect(limitData('Week', null, 'week', 0, 0)).toEqual([])
     expect([untilText(5 * 60000), untilText(76 * 3600000)]).toEqual(['5m', '3d 4h'])
     expect([amount(2 ** 31), amount(2 ** 40)]).toEqual(['2 GB', '1 TB'])
+  })
+
+  it('moves the limits one login at a time and holds at both ends', () => {
+    expect([pageAfter(0, -200, 0, 300, 3), pageAfter(0, -40, -900, 300, 3), pageAfter(0, -40, 0, 300, 3)]).toEqual([1, 1, 0])
+    expect([pageAfter(1, 200, 0, 300, 3), pageAfter(0, 200, 0, 300, 3), pageAfter(2, -200, 0, 300, 3)]).toEqual([0, 0, 2])
+    expect([pageOffset(-300, -50, 300, 3), pageOffset(0, 40, 300, 3), pageOffset(-600, -40, 300, 3)]).toEqual([-350, 10, -610])
   })
 
   it('groups the samples of a tile into columns that keep their place', () => {

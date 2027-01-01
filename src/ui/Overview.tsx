@@ -11,14 +11,15 @@ import { outlookOf, spendOf, type SpendRange } from '../core/usage'
 import { isLit } from './chatChrome'
 import { ageText, bannerOf, chatData, ChatRow, type ChatData } from './Chats'
 import { Banner, Group, GroupRow, SectionLabel, TITLE_INSET, useNow } from './kit'
+import { LimitCards, type AccountData, type LimitCardsData } from './LimitCards'
 import { Columns, levelTint, Meter } from './Meter'
 import { isWorking, listOrder, needsYou, stateOf } from './next'
 import { isRunning, Notice, planData, PlanRow, planTitle, type NoticeData, type PlanData } from './Plans'
 import { openLink } from './rows/actions'
-import { weight } from './rows/tokens'
+import { accountTint } from './rows/tokens'
 import { swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
 import { color, radius, space, stateColor, type } from './theme'
-import { LimitMeter, SpendCard, type LimitData, type SpendData } from './Usage'
+import { SpendCard, type LimitData, type SpendData } from './Usage'
 
 const BOTTOM_INSET = 150
 const WORKING_SHOWN = 5
@@ -58,15 +59,13 @@ export function limitData(label: string, window: LimitWindow | null | undefined,
   return [{ label, value: pct === null ? '—' : `${Math.round(pct)}%`, pct, tint, note: left > 0 ? `resets in ${untilText(left)}` : '', outlook: outlookOf(window, kind, asOf, now) }]
 }
 
-type AccountData = { name: string; plan: string; meters: LimitData[]; error: string; dim: boolean }
-
 function accountData(account: string, limits: Limits, state: DashState, lit: boolean, now: number): AccountData {
   const meters = [
     ...limitData('5h', limits.session, 'session', limits.fetchedAt, now),
     ...limitData('Week', limits.weekly, 'week', limits.fetchedAt, now),
     ...(limits.scoped ?? []).flatMap((window) => limitData(window.name ?? 'Model', window, 'week', limits.fetchedAt, now)),
-  ]
-  return { name: loginName(state, account), plan: limits.plan ?? '', meters, error: meters.length === 0 ? limits.error ?? 'No data' : '', dim: !lit || Boolean(limits.stale) }
+  ].map((meter) => (meter.tint === color.cyan ? { ...meter, tint: accountTint(account) } : meter))
+  return { account, name: loginName(state, account), plan: limits.plan ?? '', meters, error: meters.length === 0 ? limits.error ?? 'No data' : '', dim: !lit || Boolean(limits.stale) }
 }
 
 const planIdOf = (plan: PlanSummary) => plan.id
@@ -97,10 +96,10 @@ type Items = {
   plans: { value: string; open: boolean; toggle: () => void }
   plan: PlanData & SwipeData & { live: boolean }
   spend: SpendData
-  account: AccountData
+  limits: LimitCardsData
 }
 
-export function overviewItems({ connection, link, state, sessions, savedAt, plans, plansError, plansOpen, togglePlans, range, setRange, swiped, removals, now, open, openPlan, openAll, signIn, grab, swipe, remove, browser }: {
+export function overviewItems({ connection, link, state, sessions, savedAt, plans, plansError, plansOpen, togglePlans, range, setRange, limitsOf, showLimitsOf, swiped, removals, now, open, openPlan, openAll, signIn, grab, swipe, remove, browser }: {
   connection: Connection
   link: Link
   state: DashState | null
@@ -112,6 +111,8 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   togglePlans: () => void
   range: SpendRange
   setRange: (range: SpendRange) => void
+  limitsOf: string | null
+  showLimitsOf: (account: string) => void
   swiped: string | null
   removals: Removals<PlanSummary>
   now: number
@@ -128,8 +129,14 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   const banner = bannerOf(link, connection.retry, browser)
   items.push({ type: 'title', key: 'title', data: { host: state?.host.hostname ?? '' } })
   if (banner) items.push({ type: 'banner', key: 'banner', data: banner })
-  items.push({ type: 'tiles', key: 'tiles', data: { connection } })
-  items.push({ type: 'meters', key: 'meters', data: { connection } })
+  const order = state?.host.accounts ?? []
+  const accounts = Object.entries(state?.claude.limits ?? {})
+    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+    .map(([account, one]) => accountData(account, one, state!, lit, now))
+  if (accounts.length > 0) {
+    const page = Math.max(0, accounts.findIndex(({ account }) => account === limitsOf))
+    items.push({ type: 'limits', key: 'limits', data: { accounts, page, setPage: (next) => showLimitsOf(accounts[next]!.account) } })
+  }
 
   const chats = listOrder(sessions, projects)
   const rows = (group: string, list: Session[]) =>
@@ -147,10 +154,8 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
     if (logins.length > 0) items.push({ type: 'signins', key: 'signins', data: { rows: logins, open, signIn } })
     rows('needs', waiting)
   }
-  const order = state?.host.accounts ?? []
-  const limits = Object.entries(state?.claude.limits ?? {}).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-  if (limits.length > 0) items.push({ type: 'section', key: 'section:limits', data: { title: 'Limits' } })
-  for (const [account, one] of limits) items.push({ type: 'account', key: `account:${account}`, data: accountData(account, one, state!, lit, now) })
+  items.push({ type: 'tiles', key: 'tiles', data: { connection } })
+  items.push({ type: 'meters', key: 'meters', data: { connection } })
   const spend = spendOf(state?.claude.usage, order, range)
   if (spend) {
     items.push({ type: 'section', key: 'section:spend', data: { title: 'Spent' } })
@@ -310,21 +315,6 @@ function Counts({ working, waiting, done, lit }: Items['counts']) {
   )
 }
 
-function Account({ name, plan, meters, error, dim }: AccountData) {
-  return (
-    <View layout={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
-      <View style={{ ...panel, opacity: dim ? DIM : 1 }} layout={{ borderWidth: 1, padding: space.lg, gap: space.md }}>
-        <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text {...type.rowTitle} color={color.text} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{name}</Text>
-          {plan ? <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">{plan}</Text> : null}
-        </View>
-        {meters.map((meter) => <LimitMeter key={meter.label} {...meter} />)}
-        {error ? <Text {...type.sub} fontWeight={weight('regular')} color={color.red}>{error}</Text> : null}
-      </View>
-    </View>
-  )
-}
-
 function SignInRows({ rows, open, signIn }: SignInData) {
   return (
     <View layout={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
@@ -374,14 +364,14 @@ const renderers: ListRenderers<Items> = {
       <PlanRow {...item.data} bare />
     </SwipeRow>
   ),
-  account: ({ item }) => <Account {...item.data} />,
+  limits: ({ item }) => <LimitCards {...item.data} />,
 }
 
 const same = (before: { data: object }, after: { data: object }) => JSON.stringify(before.data) === JSON.stringify(after.data)
 
 const createSource = () =>
   new ListDataSource<Items>({
-    isContentEqualByType: { banner: same, title: same, tiles: same, meters: same, section: same, chat: same, counts: same, all: same, notice: same, plans: same, plan: same, spend: same, account: same, signins: same },
+    isContentEqualByType: { banner: same, title: same, tiles: same, meters: same, section: same, chat: same, counts: same, all: same, notice: same, plans: same, plan: same, spend: same, limits: same, signins: same },
   })
 
 export function Overview({ connection, plans, server, onOpen, onPlan, onArchived, onSignIn, onAllChats }: {
@@ -404,6 +394,7 @@ export function Overview({ connection, plans, server, onOpen, onPlan, onArchived
   const [source] = useState(createSource)
   const [plansOpen, setPlansOpen] = useState(false)
   const [range, setRange] = useState<SpendRange>('week')
+  const [limitsOf, showLimitsOf] = useState<string | null>(null)
   const now = useNow(5000)
   const { closes, onScroll, open: openPlan, ...swipes } = useSwipes({
     items: list ?? [],
@@ -431,6 +422,8 @@ export function Overview({ connection, plans, server, onOpen, onPlan, onArchived
         togglePlans: () => setPlansOpen(!plansOpen),
         range,
         setRange,
+        limitsOf,
+        showLimitsOf,
         now,
         open: onOpen,
         openPlan,

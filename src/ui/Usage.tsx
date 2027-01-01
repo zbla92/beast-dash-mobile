@@ -4,7 +4,7 @@ import { RichText } from 'app-bdtext'
 import { Text, View } from 'nitro-ui-renderer'
 import { dollars, type Outlook, type Spend, type SpendRange } from '../core/usage'
 import { Press } from './rows/parts'
-import { weight } from './rows/tokens'
+import { accountTint, weight } from './rows/tokens'
 import { color, radius, space, type } from './theme'
 
 const CHART = 104
@@ -15,7 +15,7 @@ const FAINT = 0.28
 const RESTING = 0.6
 
 const panel = { background: color.surface, borderColor: color.line, cornerRadius: radius.card }
-const accountTints = [color.cyan, color.purple, color.claude, color.org5, color.org4]
+const moreTints = [color.claude, color.org5, color.org6, color.cyan]
 
 const ranges: { key: SpendRange; label: string }[] = [
   { key: 'day', label: 'Today' },
@@ -81,11 +81,18 @@ const small = (text: string, tint: string) => (
 const axisOf = (range: SpendRange, labels: string[]) =>
   range === 'day' ? ['00', '06', '12', '18'] : labels.map((label) => label.split(' ')[range === 'week' ? 0 : 1]!)
 
+function spendTints(ids: string[]): string[] {
+  const tints = ids.map(accountTint)
+  let more = 0
+  return tints.map((tint, i) => (tints.indexOf(tint) === i ? tint : moreTints[more++ % moreTints.length]!))
+}
+
 export type SpendData = { spend: Spend; range: SpendRange; names: string[]; live: boolean; setRange: (range: SpendRange) => void }
 
 export function SpendCard({ spend, range, names, live, setRange }: SpendData) {
   const [picked, setPicked] = useState<{ range: SpendRange; index: number } | null>(null)
   const { columns, accounts } = spend
+  const tints = spendTints(accounts.map(({ id }) => id))
   const index = picked?.range === range && picked.index < columns.length ? picked.index : null
   const shown = index === null ? null : columns[index]!
   const top = Math.max(0.01, ...columns.map((column) => column.total))
@@ -107,7 +114,7 @@ export function SpendCard({ spend, range, names, live, setRange }: SpendData) {
                   {range === 'week' && column.total > 0 && <View layout={{ alignItems: 'center' }}>{small(`$${Math.round(column.total)}`, i === (index ?? last) ? color.text : color.dim)}</View>}
                   <View style={{ cornerRadius: 4, opacity: index === null ? (last === null || i === last ? 1 : RESTING) : i === index ? 1 : FAINT }} layout={{ overflow: 'hidden' }}>
                     {column.total === 0 && <View style={{ background: color.line2 }} layout={{ height: 2 }} />}
-                    {column.parts.map((part, k) => part > 0 && <View key={accounts[k]!.id} style={{ background: accountTints[k % accountTints.length] }} layout={{ height: Math.max(2, (part / top) * bars) }} />)}
+                    {column.parts.map((part, k) => part > 0 && <View key={accounts[k]!.id} style={{ background: tints[k] }} layout={{ height: Math.max(2, (part / top) * bars) }} />)}
                   </View>
                 </Press>
               </Accessible>
@@ -122,7 +129,7 @@ export function SpendCard({ spend, range, names, live, setRange }: SpendData) {
         {accounts.length > 1 && accounts.map(({ id, total }, k) => (
           <Accessible key={id} label={`${names[k]}, ${dollars(shown?.parts[k] ?? total)}`} role="text">
             <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <View style={{ background: accountTints[k % accountTints.length], cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
+              <View style={{ background: tints[k], cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
               <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{names[k]!}</Text>
               <RichText runs={[{ text: dollars(shown?.parts[k] ?? total), code: true }]} size={type.mono.fontSize} lineHeight={type.mono.lineHeight} color={color.text} isUserInteractionEnabled={false} />
             </View>
