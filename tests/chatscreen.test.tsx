@@ -7,6 +7,7 @@ import type { PlanTurned } from '../src/core/plans'
 import type { ChatState, OutboxItem, Server } from '../src/core/contract'
 import { createFinds } from '../src/core/find'
 import type { SendAgain } from '../src/core/signin'
+import type { RowActions } from '../src/ui/rows/actions'
 
 type Node = { type: string; props: Record<string, any>; children: Node[] }
 
@@ -53,6 +54,7 @@ const { TitleCapsule } = await import('../src/ui/kit')
 const { BlockView } = await import('../src/ui/rows/Blocks')
 const { End } = await import('../src/ui/rows/End')
 const { Tools } = await import('../src/ui/rows/Tools')
+const { Outbox } = await import('../src/ui/rows/Messages')
 const { ChatLive } = await import('../src/ui/chatChrome')
 const { icons } = await import('../src/ui/icons')
 const fromRenderer = createRequire(realpathSync(new URL('../node_modules/nitro-ui-renderer/package.json', import.meta.url).pathname))
@@ -281,6 +283,18 @@ describe('a chat that was removed', () => {
     p.tap('Copy message')
     expect(p.calls.copy.mock.calls).toEqual([['half a message']])
     expect(p.names()).toContain('Copied')
+  })
+})
+
+describe('a message that was not delivered', () => {
+  test('says so and offers only Send again', () => {
+    const sendAgain = mock((_: OutboxItem) => {})
+    const lost = item({ id: 'far', state: 'dropped' })
+    const row = mount(<Outbox id="o:far" data={{ from: 'outbox', item: lost }} actions={{ sendAgain, copy: nothing } as unknown as RowActions} />)
+    expect(row.nodes().flatMap((node) => (node.props.runs ?? []) as { text: string }[]).map((run) => run.text)).toContain('Not delivered')
+    expect(row.named('Discard')).toBeUndefined()
+    row.tap('Send again')
+    expect(sendAgain.mock.calls).toEqual([[lost]])
   })
 })
 

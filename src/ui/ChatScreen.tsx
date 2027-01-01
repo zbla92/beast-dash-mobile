@@ -224,7 +224,7 @@ export function useRowRenderers({ name, page, ports, server, connection, chat, a
       sendQueued: (id) => run(outbox.sendQueued(name, id)),
       dequeue: (id) => run(outbox.removeQueued(name, id)),
       editQueued: (item) => run(outbox.editQueued(name, item.id)),
-      sendAgain: (item) => run(outbox.sendAgain(name, item.id)),
+      sendAgain: (item) => run(item.state === 'dropped' ? outbox.resend(name, item.id, item.text) : outbox.sendAgain(name, item.id)),
       discard: (item) => outbox.discard(name, item.id),
       stopTask: (id) => void outbox.stopTask(name, id),
       renderAsk: (data) => <Ask data={data} asks={askActions} actions={actions} />,

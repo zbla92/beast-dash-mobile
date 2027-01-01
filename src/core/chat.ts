@@ -10,6 +10,7 @@ import type {
   ClaudeInfo,
   Connection,
   Decision,
+  Dropped,
   InboxMessage,
   Link,
   LiveAnswer,
@@ -38,6 +39,7 @@ import type {
 import { NOT_LIVE, arrange, covers, dropLive, endTurn, heldOf, isAnswerOf, liveEventOf, reduceLive, toolsOf, wasCut } from './live';
 import type { EndedTurn, Live, RunningTurn } from './live';
 import { queuedMessages } from './outbox';
+import SHARED_CHAT from './shared-chat.cjs';
 import type { SseEvent } from './sse';
 
 export const FRAME = 16;
@@ -95,12 +97,14 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export interface ChatEvidence {
   turns: Turn[];
   inbox: InboxMessage[];
+  dropped: Dropped[];
   jobs?: ScheduleJob[];
   ahead?: number;
 }
 
 export interface ChatOutbox {
   items(session: string): OutboxItem[];
+  msgIds(session: string): string[];
   send(session: string, text: string, mode: SendMode): Promise<OutboxItem>;
   stop(session: string): Promise<ActionResult>;
   taskStops(session: string): ReadonlyMap<string, TaskStop>;
@@ -233,8 +237,8 @@ export function createChat(name: string, parts: ChatParts): Chat {
     ...waiting.map(({ id, text, at }): QueuedMessage => ({ id, text, at, from: 'inbox' })),
     ...queuedMessages(jobs ?? [], name),
   ]);
-  const observe = memo((turns: Turn[], inbox: InboxMessage[], jobs?: ScheduleJob[], clock?: number) =>
-    outbox.observe(name, { turns, inbox, ...(jobs && { jobs }), ...(clock !== undefined && { ahead: clock }) }),
+  const observe = memo((turns: Turn[], inbox: InboxMessage[], dropped: Dropped[], jobs?: ScheduleJob[], clock?: number) =>
+    outbox.observe(name, { turns, inbox, dropped, ...(jobs && { jobs }), ...(clock !== undefined && { ahead: clock }) }),
   );
 
   const tasksOf = memo(workTasks);
@@ -280,7 +284,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
     const jobs = dash?.claude?.schedule;
     const waiting = waitingOf(live.inbox, live.taken, turns);
     if (page && savedAt === null) {
-      observe(turns, waiting, connection.link() === 'live' ? jobs : undefined, ahead);
+      observe(turns, waiting, live.dropped, connection.link() === 'live' ? jobs : undefined, ahead);
       ahead = undefined;
     }
     const working = live.up ? live.state === 'working' || !!live.turn : claude?.state === 'working' && !streams();
@@ -308,7 +312,12 @@ export function createChat(name: string, parts: ChatParts): Chat {
       toolRunning: link === 'live' && live.up && !!live.turn && toolsOf(live.turn.steps).some(tool => !tool.done),
       asks: asksOf(live.heard ? live.pending : pendingOf(claude?.ask), dash?.secrets, dash?.problems),
       queued: queuedOf(waiting, jobs),
-      outbox: outbox.items(name),
+      outbox: [
+        ...SHARED_CHAT.undelivered(live, outbox.msgIds(name)).map(
+          ({ msgId, text, at }): OutboxItem => ({ id: msgId, session: name, text, mode: 'now', state: 'dropped', at, error: null }),
+        ),
+        ...outbox.items(name),
+      ],
     };
   }
 

@@ -250,6 +250,80 @@ describe('a lost answer', () => {
   })
 })
 
+describe('a message that was not delivered', () => {
+  const lost = (msgId: string, text = 'hello', id = 'm-1') => ({ id, msgId, text, at: T0, why: 'stopped' })
+
+  it('goes out once with its own message id when Send again is tapped twice', async () => {
+    const p = phone()
+    const answer = held()
+    p.answers.push(answer.promise)
+    const first = p.box.resend(S, 'far', 'hello')
+    const second = p.box.resend(S, 'far', 'hello')
+    await breathe()
+    answer.settle(took('m-2'))
+    expect([(await first).ok, (await second).ok]).toEqual([true, false])
+    expect(p.writes).toEqual([{ path: 'send', body: { session: S, text: 'hello', msgId: 'far' } }])
+    expect(p.box.msgIds(S)).toEqual(['far'])
+  })
+
+  it('is not sent while offline', async () => {
+    const p = phone()
+    p.net.link = 'offline'
+    expect((await p.box.resend(S, 'far', 'hello')).ok).toBe(false)
+    expect(p.writes).toEqual([])
+    expect(p.box.items(S)).toEqual([])
+  })
+
+  it('stays one unconfirmed row when the answer is lost, until the server lists it again', async () => {
+    const p = phone()
+    const dropped = [lost('far')]
+    p.box.observe(S, { dropped })
+    p.answers.push(LOST)
+    await p.box.resend(S, 'far', 'hello')
+    p.box.observe(S, { dropped, turns: [] })
+    expect(states(p.box)).toEqual(['unconfirmed'])
+    p.box.observe(S, { dropped: [lost('far')] })
+    expect(p.box.items(S)).toEqual([])
+  })
+
+  it('leaves the draft alone when the server refuses it', async () => {
+    const p = phone()
+    p.answers.push(BUSY)
+    p.box.setDraft(S, 'next')
+    p.box.observe(S, { dropped: [lost('far')] })
+    expect(await p.box.resend(S, 'far', 'hello')).toEqual({ ok: false, reason: 'refused', error: 'busy' })
+    expect(p.box.draft(S)).toBe('next')
+    expect(p.box.items(S)).toEqual([])
+  })
+
+  it('goes back to the draft when it is refused after the server stopped listing it', async () => {
+    const p = phone()
+    const answer = held()
+    p.answers.push(answer.promise)
+    p.box.setDraft(S, 'next')
+    p.box.observe(S, { dropped: [lost('far')] })
+    const sending = p.box.resend(S, 'far', 'hello')
+    p.box.observe(S, { dropped: [] })
+    answer.settle(BUSY)
+    expect((await sending).ok).toBe(false)
+    expect(p.box.draft(S)).toBe('hello\nnext')
+  })
+
+  it('takes away the sent row of this phone, and its turn confirms the second send', async () => {
+    const p = phone()
+    p.answers.push(took('m-1'), took('m-2'))
+    const { id } = await p.box.send(S, 'hello', 'now')
+    p.box.observe(S, { inbox: [message('m-1', 'hello', T0)], dropped: [] })
+    p.box.observe(S, { inbox: [], dropped: [lost(id)] })
+    expect(p.box.items(S)).toEqual([])
+    await p.box.resend(S, id, 'hello')
+    expect(states(p.box)).toEqual(['sent'])
+    p.box.observe(S, { inbox: [], dropped: [], turns: [turn('t1', 'hello', T0 + 10)] })
+    expect(p.box.items(S)).toEqual([])
+    expect(p.writes).toHaveLength(2)
+  })
+})
+
 describe('after a kill', () => {
   it('shows a message that was being sent as not confirmed, without a second write', async () => {
     const p = phone()

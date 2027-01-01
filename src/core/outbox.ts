@@ -1,4 +1,5 @@
 import type {
+  Dropped,
   InboxMessage,
   Link,
   OutboxItem,
@@ -28,6 +29,7 @@ export type WriteResult =
 export interface Evidence {
   turns?: Turn[];
   inbox?: InboxMessage[];
+  dropped?: Dropped[];
   jobs?: ScheduleJob[];
   ahead?: number;
 }
@@ -45,6 +47,8 @@ export interface Outbox {
   setDraft(session: string, text: string): void;
   send(session: string, text: string, mode: SendMode): Promise<OutboxItem>;
   sendAgain(session: string, id: string): Promise<WriteResult>;
+  resend(session: string, msgId: string, text: string): Promise<WriteResult>;
+  msgIds(session: string): string[];
   discard(session: string, id: string): void;
   sendQueued(session: string, jobId: string): Promise<WriteResult>;
   editQueued(session: string, jobId: string): Promise<WriteResult>;
@@ -185,6 +189,7 @@ const textOf = (job: ScheduleJob) => job.prompts.slice(Math.max(job.idx, compact
 const wholeOf = (job: ScheduleJob) => job.prompts.slice(compactsFirst(job) ? 1 : 0).join('\n\n');
 const sendIdOf = (job: ScheduleJob) => `${job.msgId ?? job.id}${job.idx ? `.${job.idx}` : ''}`;
 const inboxKey = (message: InboxMessage) => `${message.id}@${message.at}`;
+const msgIdOf = (entry: Entry) => entry.msgId ?? entry.id;
 
 export function queuedMessages(jobs: ScheduleJob[], session: string): QueuedMessage[] {
   return jobs
@@ -231,7 +236,7 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
     if (known) return known;
     const room: Room = {
       ...load(session),
-      evidence: { turns: [], inbox: [] },
+      evidence: { turns: [], inbox: [], dropped: [] },
       chain: Promise.resolve(),
       jobWrites: new Set(),
       removed: new Set(),
@@ -493,7 +498,18 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
     }
   };
 
-  const reconcile = (room: Room) => {
+  const giveUp = (room: Room, fresh: boolean) => {
+    for (const lost of room.evidence.dropped) {
+      const isLost = (receipt?: Receipt) => receipt?.inbox === lost.id || receipt?.inbox === inboxKey(lost);
+      room.entries = room.entries.filter(
+        entry => msgIdOf(entry) !== lost.msgId || !(entry.state === 'sent' ? isLost(receiptOf(room, entry)) : fresh && entry.state === 'unconfirmed'),
+      );
+      room.receipts = room.receipts.filter(receipt => !isLost(receipt));
+    }
+  };
+
+  const reconcile = (room: Room, fresh = false) => {
+    giveUp(room, fresh);
     track(room);
     for (const entry of room.entries.filter(other => other.state === 'sent')) followSent(room, entry);
     for (const entry of room.entries.filter(other => other.state === 'unconfirmed').reverse()) confirm(room, entry);
@@ -516,7 +532,7 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
 
   const deliver = (session: string, entry: Entry): Promise<void> => {
     const room = roomOf(session);
-    const msgId = entry.msgId ?? entry.id;
+    const msgId = msgIdOf(entry);
     const run = async () => {
       const outcome = await (entry.mode === 'queue'
         ? write('schedule', { session, prompts: [entry.text], whenFree: true, msgId })
@@ -528,7 +544,12 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
         if (entry.mode === 'queue') acknowledge(room, entry, 'job', outcome.reply.job?.id ?? null);
         else acknowledge(room, entry, 'inbox', outcome.reply.id ?? null);
       } else if (kept && outcome.kind === 'unconfirmed') Object.assign(entry, { state: 'unconfirmed', error: outcome.error });
-      else if (outcome.kind === 'refused' || outcome.kind === 'unpaired') fail(room, entry, outcome.error);
+      else if (outcome.kind === 'refused' || outcome.kind === 'unpaired') {
+        if (room.evidence.dropped.some(lost => lost.msgId === msgId)) {
+          Object.assign(entry, { state: 'failed', error: outcome.error });
+          drop(room, entry);
+        } else fail(room, entry, outcome.error);
+      }
       reconcile(room);
       changed(session);
       if (outcome.kind === 'unpaired') signOut();
@@ -633,6 +654,23 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
       await deliver(session, entry);
       return publicOf(entry);
     },
+
+    async resend(session, msgId, text) {
+      const room = roomOf(session);
+      const shut = closed();
+      if (shut) return shut;
+      if (room.entries.some(other => msgIdOf(other) === msgId)) return { ok: false, reason: 'gone', error: 'Already sent' };
+      const entry = { ...entryOf(room, session, text, 'now'), id: msgId };
+      room.entries = [...room.entries, entry];
+      changed(session);
+      await deliver(session, entry);
+      const after = publicOf(entry);
+      if (after.state === 'sent') return { ok: true };
+      if (after.state === 'unconfirmed') return { ok: false, reason: 'unconfirmed', error: after.error ?? NOT_CONFIRMED };
+      return { ok: false, reason: 'refused', error: after.error ?? NOT_CONFIRMED };
+    },
+
+    msgIds: session => roomOf(session).entries.map(msgIdOf),
 
     async sendAgain(session, id) {
       const room = roomOf(session);
@@ -744,13 +782,14 @@ export function createOutbox({ ports, write, link, onUnpaired }: OutboxOptions):
     observe(session, { ahead: measured, ...evidence }) {
       const room = roomOf(session);
       if (measured !== undefined) setAhead(measured);
+      const fresh = !!evidence.dropped && evidence.dropped !== room.evidence.dropped;
       room.evidence = { ...room.evidence, ...evidence };
       if (!room.entries.length && !room.receipts.length && !room.pulls.length) return;
       const picture = () =>
         JSON.stringify([room.draft, room.entries, room.receipts, room.pulls], (key, value: unknown) => (key === 'aliveAt' ? undefined : value));
       const before = picture();
       if (evidence.jobs) settlePulls(room);
-      reconcile(room);
+      reconcile(room, fresh);
       if (picture() !== before) changed(session);
     },
 

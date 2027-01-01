@@ -180,7 +180,7 @@ export interface QueuedMessage {
   from: 'inbox' | 'schedule';
 }
 
-export type OutboxStateName = 'sending' | 'sent' | 'failed' | 'unconfirmed';
+export type OutboxStateName = 'sending' | 'sent' | 'failed' | 'unconfirmed' | 'dropped';
 
 export interface OutboxItem {
   id: string;
@@ -912,6 +912,14 @@ export interface InboxMessage {
   at: number;
 }
 
+export interface Dropped {
+  id: string;
+  msgId: string;
+  text: string;
+  at: number;
+  why: string;
+}
+
 export interface LiveTask {
   id: string;
   kind?: string | null;
@@ -942,6 +950,7 @@ export interface SnapshotEvent {
   turn?: LiveTurn | null;
   pending?: PendingRequest[];
   inbox?: InboxMessage[];
+  dropped?: Dropped[];
   rate?: Rate | null;
   ctx?: Ctx | null;
   model?: string | null;
@@ -1003,6 +1012,7 @@ export interface GoneEvent {
 export interface InboxEvent {
   ev: 'inbox';
   inbox: InboxMessage[];
+  dropped?: Dropped[];
 }
 
 export interface PendingEvent {

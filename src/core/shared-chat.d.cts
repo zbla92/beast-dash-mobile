@@ -133,6 +133,7 @@ declare const SHARED_CHAT: {
   wantOf(tool: string, input: Record<string, unknown> | null | undefined): string;
   eventText(text: string): string;
   lastAnswer(turns: { id: string; role: string }[]): string | null;
+  undelivered<T extends { msgId: string; at: number }>(live: { dropped?: T[] } | null | undefined, sending: string[]): T[];
   opensAt(turns: { id: string; role: string; answered?: boolean; dur?: number | null; replaced?: boolean }[], seen: string | null | undefined): string | null;
   fitShow(height: number): number;
   showOf(src: string): { id: string; heights: number[] } | null;

@@ -6,9 +6,9 @@ import { Machine } from './Blocks'
 import { color, space, type } from './tokens'
 import { Bubble } from './Turns'
 
-const states = { sending: 'sending…', sent: 'sent', failed: 'Not sent', unconfirmed: 'Not confirmed' }
+const states = { sending: 'sending…', sent: 'sent', failed: 'Not sent', unconfirmed: 'Not confirmed', dropped: 'Not delivered' }
 
-const tints = { sending: color.dim, sent: color.dim, failed: color.red, unconfirmed: color.amber }
+const tints = { sending: color.dim, sent: color.dim, failed: color.red, unconfirmed: color.amber, dropped: color.amber }
 
 const buttonRow = { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm } as const
 
@@ -40,9 +40,9 @@ export function Outbox({ id, data, actions }: { id: string; data: OutboxRow; act
       <View layout={{ alignSelf: 'flex-end', paddingRight: space.xs }}>
         <Machine text={[states[state], error === states[state] ? null : error].filter(Boolean).join(' · ')} font={type.monoXs} tint={tints[state]} />
       </View>
-      {state === 'unconfirmed' ? (
+      {state === 'unconfirmed' || state === 'dropped' ? (
         <View layout={buttonRow}>
-          <PillButton title="Discard" kind="secondary" size={36} onPress={() => actions.discard(data.item)} />
+          {state === 'unconfirmed' ? <PillButton title="Discard" kind="secondary" size={36} onPress={() => actions.discard(data.item)} /> : null}
           <PillButton title="Send again" kind="primary" size={36} onPress={() => actions.sendAgain(data.item)} />
         </View>
       ) : null}

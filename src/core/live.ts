@@ -1,5 +1,5 @@
 import { SERVER_LIMITS } from './contract';
-import type { InboxMessage, LiveEvent, LiveTask, LiveTool, LiveTurn, PendingRequest, SnapshotEvent, Step, ToolStep, Turn } from './contract';
+import type { Dropped, InboxMessage, LiveEvent, LiveTask, LiveTool, LiveTurn, PendingRequest, SnapshotEvent, Step, ToolStep, Turn } from './contract';
 
 const SLACK = 3_000;
 const TAIL = 200;
@@ -35,6 +35,7 @@ export interface Live {
   pending: PendingRequest[];
   inbox: InboxMessage[];
   taken: InboxMessage[];
+  dropped: Dropped[];
   tasks: LiveTask[];
   stopTask: boolean;
 }
@@ -51,6 +52,7 @@ export const NOT_LIVE: Live = {
   pending: [],
   inbox: [],
   taken: [],
+  dropped: [],
   tasks: [],
   stopTask: false,
 };
@@ -98,7 +100,7 @@ export function reduceLive(live: Live, event: LiveEvent, now: number): Live {
     case 'tasks':
       return Array.isArray(event.tasks) ? { ...live, tasks: event.tasks } : live;
     case 'inbox':
-      return withInbox(live, event.inbox ?? []);
+      return withInbox(live, event.inbox ?? [], event.dropped ?? []);
     case 'pending':
       return event.req ? { ...live, pending: [...live.pending.filter(req => req.rid !== event.req.rid), event.req] } : live;
     case 'resolved':
@@ -196,7 +198,7 @@ function takeSnapshot(live: Live, event: SnapshotEvent): Live {
   const next = turn ? turn.startedAt - 1 : since;
   const before = kept ? live : endTurn(live, (same ? null : next) ?? Infinity);
   return {
-    ...withInbox(before, event.inbox ?? []),
+    ...withInbox(before, event.inbox ?? [], event.dropped ?? []),
     up: !event.stale,
     heard: true,
     sessionId,
@@ -244,8 +246,9 @@ function toolStep(tool: LiveTool): ToolStep {
   return { k: 'tool', id: tool.id, name: tool.name, what: tool.what, done: !!tool.done, error: !!tool.error };
 }
 
-function withInbox(live: Live, inbox: InboxMessage[]): Live {
-  const ids = new Set([...inbox, ...live.taken].map(message => message.id));
+function withInbox(live: Live, inbox: InboxMessage[], dropped: Dropped[]): Live {
+  const ids = new Set([...inbox, ...dropped, ...live.taken].map(message => message.id));
   const gone = live.inbox.filter(message => !ids.has(message.id) && !message.text.startsWith('/'));
-  return { ...live, inbox, taken: gone.length ? [...live.taken, ...gone] : live.taken };
+  const kept = live.taken.filter(message => !dropped.some(one => one.id === message.id));
+  return { ...live, inbox, dropped, taken: gone.length || kept.length < live.taken.length ? [...kept, ...gone] : live.taken };
 }

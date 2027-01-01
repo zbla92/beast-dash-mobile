@@ -7,6 +7,25 @@ const START = 1_000_000;
 const run = (events: LiveEvent[], from: Live = NOT_LIVE) => events.reduce((live, event) => reduceLive(live, event, START + 50), from);
 const snapshot = (more: Partial<SnapshotEvent> = {}): SnapshotEvent => ({ ev: 'snapshot', sessionId: 's1', state: 'idle', since: START - 9_000, turn: null, pending: [], inbox: [], ...more });
 const working: LiveEvent = { ev: 'state', state: 'working', since: START };
+
+describe('messages Claude never took in', () => {
+  const message = { id: 'm-1', text: 'Look', at: START };
+  const dropped = [{ ...message, msgId: 'far', why: 'stopped' }];
+
+  test('every inbox event and snapshot replaces the list, and none of them is taken', () => {
+    const live = run([snapshot({ inbox: [message] }), { ev: 'inbox', inbox: [], dropped }]);
+    expect(live).toMatchObject({ dropped, inbox: [], taken: [] });
+    expect(run([{ ev: 'inbox', inbox: [] }], live).dropped).toEqual([]);
+    expect(run([snapshot()], live).dropped).toEqual([]);
+    expect(run([snapshot({ dropped })]).dropped).toEqual(dropped);
+  });
+
+  test('one that already counted as taken is taken back', () => {
+    const live = run([snapshot({ inbox: [message] }), { ev: 'inbox', inbox: [] }]);
+    expect(live.taken).toEqual([message]);
+    expect(run([{ ev: 'inbox', inbox: [], dropped }], live).taken).toEqual([]);
+  });
+});
 const delta = (text: string): LiveEvent => ({ ev: 'delta', text });
 const tool = (id: string): LiveEvent => ({ ev: 'tool', id, name: 'Read', what: id });
 const say = (text: string): Step => ({ k: 'text', text });

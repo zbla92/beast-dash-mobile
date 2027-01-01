@@ -66,6 +66,7 @@ function world({ saved = null as TranscriptPage | null, real = false, from = und
   };
   const fake: ChatOutbox = {
     items: () => [],
+    msgIds: () => [],
     send: async (to, text, mode) => ({ id: 'o1', session: to, text, mode, state: 'sent', at: now, error: null }),
     stop: async () => ({ ok: true }),
     removeQueued: async () => ({ ok: false, error: 'Already sent' }),
@@ -819,5 +820,28 @@ describe('the rest of the state', () => {
     w.write([user('u1', 'Look', w.now())]);
     await w.advance(20_000);
     expect(w.chat.state()).toMatchObject({ outbox: [], turns: [{ id: 'u1' }] });
+  });
+
+  test('a message Claude never took in is one row, not queued and not sent', async () => {
+    const w = await opened(world({ real: true }));
+    const dropped = [{ id: 'm-1', msgId: 'far', text: 'Look', at: w.now(), why: 'stopped' }];
+    w.send({ ev: 'inbox', inbox: [{ id: 'm-1', text: 'Look', at: w.now() }] });
+    await w.advance(50);
+    w.send({ ev: 'inbox', inbox: [], dropped });
+    await w.advance(50);
+    expect(w.chat.state()).toMatchObject({ queued: [], outbox: [{ id: 'far', text: 'Look', state: 'dropped' }] });
+    w.send({ ev: 'inbox', inbox: [] });
+    await w.advance(50);
+    expect(w.chat.state().outbox).toEqual([]);
+  });
+
+  test('the message this phone is sending again has one row', async () => {
+    const w = await opened(world({ real: true }));
+    w.send({ ev: 'inbox', inbox: [], dropped: [{ id: 'm-1', msgId: 'far', text: 'Look', at: w.now(), why: 'stopped' }] });
+    await w.advance(50);
+    void w.outbox.resend(w.name, 'far', 'Look');
+    w.send({ ev: 'delta', text: 'a' });
+    await w.advance(50);
+    expect(w.chat.state().outbox).toMatchObject([{ id: 'far', state: 'sent' }]);
   });
 });
