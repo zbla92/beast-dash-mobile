@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010106,
+    date: '1 January 2027',
+    items: [
+      { title: 'The last state is there at once', text: 'The app opens with your chats and numbers as you last saw them. While it fetches the new ones, the dot at the top sends out a ring, and it turns green when everything is current.' },
+      { title: 'How old it is, when it takes longer', text: 'After four seconds the top also says when that state was saved. Only a lost connection turns the screen grey.' },
+    ],
+  },
+  {
     build: 27010105,
     date: '1 January 2027',
     items: [
