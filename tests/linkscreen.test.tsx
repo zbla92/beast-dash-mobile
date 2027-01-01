@@ -153,9 +153,11 @@ async function start(saved: Server | null, initialURLs: string[] = [], { apiMin 
   }
   const media = { cancelUpload: mock(() => {}), discard: mock(() => {}) }
   const copied: string[] = []
+  const viewer = { close: mock(() => {}) }
   const device = {
     ports,
     media,
+    viewer,
     scan,
     copy: (text: string) => void copied.push(text),
     push: {
@@ -198,7 +200,7 @@ async function start(saved: Server | null, initialURLs: string[] = [], { apiMin 
   }
   const button = (label: string) => top().find(node => node.type === 'Accessible' && node.props.label === label && node.props.role === 'button')
   return {
-    box, kv, ports, requests, pushed, answer, media, navigation, copied,
+    box, kv, ports, requests, pushed, answer, media, viewer, navigation, copied,
     push: () => screen,
     pairs: () => requests.filter(request => request.url.endsWith('/api/pair')).map(({ url, body }) => ({ url, code: JSON.parse(body as string).code })),
     touched: (origin: string) => requests.some(request => request.url.startsWith(origin)),
@@ -405,6 +407,76 @@ describe('a tap on a notification', () => {
     await p.tapPush(null)
     expect(p.screens()).toEqual(['Chats'])
     expect(p.list()).toBe(list)
+  })
+
+  const inChat = async () => {
+    const p = await start(HOME)
+    p.navigation.navigate('Chat', { name: 'one' })
+    await wait()
+    return p
+  }
+
+  test('for the chat already open changes nothing', async () => {
+    const p = await inChat()
+    const chat = p.chat()
+    const route = p.navigation.getCurrentRoute()
+    p.viewer.close.mockClear()
+    await p.tapPush('one')
+    expect(p.chat()).toBe(chat)
+    expect(p.navigation.getCurrentRoute()).toBe(route!)
+    expect(p.viewer.close).toHaveBeenCalledTimes(1)
+  })
+
+  test('for a chat that is covered closes what is above it and keeps the chat', async () => {
+    const covers: ((p: Awaited<ReturnType<typeof inChat>>) => void)[] = [
+      (p) => p.navigation.navigate('Menu', { name: 'one' }),
+      (p) => p.navigation.navigate('Link', { link: 'https://example.com' }),
+      (p) => p.navigation.navigate('File', { path: '/home/demo/Downloads/a.txt' }),
+      (p) => p.navigation.navigate('Plan', { id: 'shop', chat: 'one' }),
+      (p) => p.navigation.navigate('Questions', { id: 'shop', chat: 'one' }),
+    ]
+    for (const cover of covers) {
+      const p = await inChat()
+      const chat = p.chat()
+      cover(p)
+      await wait()
+      await p.tapPush('one')
+      expect(p.screens()).toEqual(['Chats', 'Chat'])
+      expect(p.chat()).toBe(chat)
+    }
+  })
+
+  test('leaves the sign-in of that chat open, because the typed code would be lost', async () => {
+    const p = await inChat()
+    p.navigation.navigate('SignIn', { account: 'work', chat: 'one' })
+    await wait()
+    await p.tapPush('one')
+    expect(p.screens()).toEqual(['Chats', 'Chat', 'SignIn'])
+    await p.tapPush('two')
+    expect(p.screens()).toEqual(['Chats', 'Chat'])
+    expect(p.navigation.getCurrentRoute()?.params).toEqual({ name: 'two' })
+  })
+})
+
+describe('the chat the phone does not ring for', () => {
+  test('stays through its link menu, plan and questions, and is cleared at the list', async () => {
+    const p = await start(HOME)
+    const go = async (move: () => void) => {
+      move()
+      await wait()
+      return p.push().chat
+    }
+    expect(await go(() => p.navigation.navigate('Chat', { name: 'one' }))).toBe('one')
+    expect(await go(() => p.navigation.navigate('Link', { link: 'https://example.com' }))).toBe('one')
+    expect(await go(() => p.navigation.goBack())).toBe('one')
+    expect(await go(() => p.navigation.navigate('Plan', { id: 'shop', chat: 'one' }))).toBe('one')
+    expect(await go(() => p.navigation.navigate('Questions', { id: 'shop' }))).toBe('one')
+    expect(await go(() => p.navigation.goBack())).toBe('one')
+    expect(await go(() => p.navigation.goBack())).toBe('one')
+    expect(await go(() => p.navigation.goBack())).toBe(null)
+    expect(await go(() => p.navigation.navigate('Plan', { id: 'shop' }))).toBe(null)
+    expect(await go(() => p.navigation.navigate('Questions', { id: 'shop', chat: 'two' }))).toBe('two')
+    expect(await go(() => p.navigation.goBack())).toBe(null)
   })
 })
 

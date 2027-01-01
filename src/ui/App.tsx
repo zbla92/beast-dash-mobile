@@ -748,8 +748,14 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
         if (session) setStart({ index: 1, routes: [{ name: 'Chats' }, { name: 'Chat', params: { name: session } }] })
         return
       }
-      const list = { name: 'Chats' as const, key: container.getRootState()?.routes[0]?.key }
-      const routes = session ? [list, { name: 'Chat' as const, params: { name: session } }] : [list]
+      device.viewer?.close()
+      const top = container.getCurrentRoute()
+      const params = top?.params as { name?: string; chat?: string } | undefined
+      if (session && ((top?.name === 'Chat' && params?.name === session) || (top?.name === 'SignIn' && params?.chat === session))) return
+      const open = container.getRootState()?.routes ?? []
+      const there = open.find((route) => route.name === 'Chat' && (route.params as Routes['Chat']).name === session)
+      const list = { name: 'Chats' as const, key: open[0]?.key }
+      const routes: InitialState['routes'] = session ? [list, there ?? { name: 'Chat' as const, params: { name: session } }] : [list]
       container.reset({ index: routes.length - 1, routes })
     },
   })
@@ -762,8 +768,9 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
     device.viewer?.close()
     const route = container.getCurrentRoute()
     if (route) crashes.at(route.name)
-    const params = route?.params as { name?: string } | undefined
-    if (route?.name !== 'File' && route?.name !== 'SignIn') setChat(params?.name ?? null)
+    const params = route?.params as { name?: string; chat?: string } | undefined
+    const stays = route?.name === 'File' || route?.name === 'Link' || route?.name === 'SignIn' || (route?.name === 'Questions' && !params?.chat)
+    if (!stays) setChat(params?.name ?? params?.chat ?? null)
     const open = container.getRootState()?.routes.some(({ name }) => name === 'Pair') ?? false
     if (asking.current && !open) links.clear()
     asking.current = open
