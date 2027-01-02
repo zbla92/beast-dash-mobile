@@ -614,6 +614,7 @@ export interface Glance {
   agents: string[];
   commands: { what: string; at: number | null }[];
   servers: { what: string; port: number | null }[];
+  cpu?: { pct: number; procs: { name: string; n: number; pct: number; what: string | null }[] } | null;
 }
 
 export interface ClaudeInfo {

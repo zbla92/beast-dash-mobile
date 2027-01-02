@@ -204,8 +204,11 @@
       "turnAt": "number|null",
       "agents": "string[]",
       "commands": "GlanceCommand[]",
-      "servers": "GlanceServer[]"
+      "servers": "GlanceServer[]",
+      "cpu?": "GlanceCpu|null"
     },
+    "GlanceCpu": { "pct": "number", "procs": "GlanceProc[]" },
+    "GlanceProc": { "name": "string", "n": "number", "pct": "number", "what": "string|null" },
     "GlanceCommand": { "what": "string", "at": "number|null" },
     "GlanceServer": { "what": "string", "port": "number|null" },
     "WaitingOn": { "agents": "Waiting[]", "shells": "Waiting[]" },
@@ -474,6 +477,7 @@
     "GET events ping": "comes every 20 seconds, longer than the test runs",
     "LimitWindow.observedAt": "the limit windows the fake Claude reports ended in the past, so the server does not show them as live",
     "TurnTool.error": "the server never sends it in a snapshot, only in tool-done",
+    "GlanceCpu.procs[]": "only a chat that uses 5% of the machine or more has them",
     "Request.grant": "the runner of the test skips permissions, where the server leaves this offer out",
     "Voice.loaded": "needs Whisper installed",
     "POST transcribe": "needs Whisper installed; the test checks the refusal without it"

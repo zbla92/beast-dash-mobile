@@ -543,7 +543,11 @@ const SHARED_CHAT = (() => {
     const before = () => row('Before', glance?.steps.join(' · '), 'steps');
     const agents = kind => row('Agents', named(glance?.agents, st.agents), kind);
     const commands = kind => row('Commands', glance?.commands.map(c => [c.what, since(c.at)].filter(Boolean).join(' · ')).join(', ') || named(null, st.commands), kind);
-    const cpu = () => row('CPU', load?.pct >= 5 ? [`${load.pct}% of the machine`, topText(load)].filter(Boolean).join(' · ') : '');
+    const used = load?.pct >= 5 ? load.pct : glance?.cpu?.pct ?? (sig.word === 'Quiet' && load === null ? 0 : null), procs = glance?.cpu?.procs || [];
+    const cpu = () => {
+      if (used != null) row('CPU', [used >= 1 ? `${used}% of the machine` : 'under 1%', !procs.length && load?.pct >= 5 && topText(load)].filter(Boolean).join(' · '));
+      for (const p of procs) row('Process', [topText({ top: p.name, n: p.n }), p.pct >= 1 && `${p.pct}%`, p.what].filter(Boolean).join(' · '));
+    };
     const turn = () => row('Turn', since(glance?.turnAt || st.since));
     const endedRow = after => row('Ended', sig.since ? ago(sig.since) + after : '');
     const took = glance?.turnAt && sig.since > glance.turnAt ? `, after ${spanRow(sig.since - glance.turnAt, true)}` : '';
@@ -588,8 +592,7 @@ const SHARED_CHAT = (() => {
     } else if (sig.id === 'quiet') {
       nowRow();
       row('Quiet', `No output for ${since(sig.since)}${load === null || load?.pct < 5 ? ' and almost no CPU' : ''}. It may be stuck, or waiting on something slow.`, 'warn');
-      if (load === null) row('CPU', 'under 1%');
-      else cpu();
+      cpu();
       turn();
     } else if (sig.id === 'background') {
       agents('big');

@@ -12,6 +12,7 @@ export const RELEASES: [Release, ...Release[]] = [
     date: '3 January 2027',
     items: [
       { title: 'Chat rows use their full width', text: 'A chat at rest kept an empty box for its mark on the right. Now its name and text reach the edge, and a mark takes only the room it needs.' },
+      { title: 'What uses the processor', text: 'Tap the mark of a chat to see its share of the processor. When it is a lot, the card names the processes and the command each one runs.' },
     ],
   },
   {
