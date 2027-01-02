@@ -65,6 +65,11 @@ describe('the glance sheet', () => {
     pollGlance('two', api, (next) => seen.push(next))
     await timers.settle()
     expect([asked, seen.at(-1), waits]).toEqual([2, null, [3000]])
+    seen.length = 0
+    status = 500
+    pollGlance('three', api, (next) => seen.push(next))
+    await timers.settle()
+    expect([asked, seen.at(-1), waits]).toEqual([3, null, [3000, 3000]])
     timers.restore()
   })
 })

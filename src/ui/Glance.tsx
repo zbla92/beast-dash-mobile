@@ -6,7 +6,7 @@ import SHARED_CHAT from '../core/shared-chat.cjs'
 import { chatName } from './Chats'
 import { PillButton, useNow } from './kit'
 import { keyed, toneTint } from './next'
-import { Mark } from './signal'
+import { Mark, useAway } from './signal'
 import { weight } from './rows/tokens'
 import { color, radius, space, type } from './theme'
 
@@ -25,10 +25,8 @@ export function pollGlance(name: string, api: () => Api, got: (glance: GlanceDat
     const reply = await api().glance(name)
     if (left) return
     if (!reply.ok && reply.status === 404) return got(null)
-    if (reply.ok) {
-      kept.set(name, { glance: reply.data, at: Date.now() })
-      got(reply.data)
-    }
+    if (reply.ok) kept.set(name, { glance: reply.data, at: Date.now() })
+    got(reply.ok ? reply.data : null)
     timer = setTimeout(ask, SHARED_CHAT.GLANCE_POLL_MS)
   }
   const old = kept.get(name)
@@ -93,7 +91,8 @@ export function Glance({ name, connection, api, header = false, onOpen, onClose 
   const session = sessions.find((s) => s.name === name)
   const live = link === 'live'
   const sig = session?.claude ? SHARED_CHAT.signalOf(keyed(session.claude)) : null
-  const wanted = live && !!sig && POLLED.includes(sig.id)
+  const away = useAway()
+  const wanted = live && !away && !!sig && POLLED.includes(sig.id)
   const now = useNow(sig?.going ? 1000 : 15_000, live)
 
   useEffect(() => {
