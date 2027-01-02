@@ -214,7 +214,8 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
 }
 
 const SERVER: Server = { url: 'https://server.example', token: 'a', deviceId: 'b', name: 'c' };
-const NOT_CALLED = ['GET pair', 'GET state'];
+const TO_COME = ['POST claude-handled', 'GET glance/:session'];
+const NOT_CALLED = ['GET pair', 'GET state', ...TO_COME];
 const settle = () => new Promise(next => setTimeout(next, 0));
 
 async function tapThrough(ports: Pick<Ports, 'http' | 'after'>, write: Write) {
@@ -399,7 +400,7 @@ describe('the fixture server', () => {
     await fetch(`${url}/_expire?session=claude-northwind-app-2`);
     const { stop, done } = await walk(ports, { url, token: TOKEN }, 'claude-northwind-app-2');
     await fetch(`${url}/_gone`);
-    const wanted = Object.entries(routes).flatMap(([route, { reply, events = {} }]) => (reply === 'bytes' ? [] : reply ? [route] : Object.keys(events).filter(name => name !== 'ping').map(name => `${route} ${name}`)));
+    const wanted = Object.entries(routes).filter(([route]) => !TO_COME.includes(route)).flatMap(([route, { reply, events = {} }]) => (reply === 'bytes' ? [] : reply ? [route] : Object.keys(events).filter(name => name !== 'ping').map(name => `${route} ${name}`)));
     for (let i = 0; i < 100 && wanted.some(name => !answered.has(name)); i++) await new Promise(next => setTimeout(next, 40));
     stop();
     await done;

@@ -562,7 +562,16 @@ export interface Session {
   ports?: Port[];
   cpu?: number;
   mem?: number;
+  load?: ChatLoad | null;
   claude?: ClaudeInfo | null;
+}
+
+export interface ChatLoad {
+  pct: number;
+  top: string | null;
+  n: number;
+  chip: boolean;
+  hot: boolean;
 }
 
 export interface Port {
@@ -589,6 +598,22 @@ export interface ChatStatus {
   servers?: number;
   queued?: number;
   needs?: boolean;
+  needsKind?: 'sudo' | 'secret' | 'delete' | 'login' | null;
+  quietSince?: number | null;
+  asks?: string | null;
+  open?: 'question' | 'failed' | null;
+  stale?: boolean;
+  heardAt?: number | null;
+}
+
+export interface Glance {
+  now: string | null;
+  nowAt: number | null;
+  steps: string[];
+  turnAt: number | null;
+  agents: string[];
+  commands: { what: string; at: number | null }[];
+  servers: { what: string; port: number | null }[];
 }
 
 export interface ClaudeInfo {
@@ -1136,6 +1161,13 @@ export interface Stats {
   uptime: number;
   net: { rxRate: number; txRate: number; ifaces?: Record<string, { rx: number; tx: number }> };
   hogs?: Record<string, unknown>[];
+  cpuBy?: CpuBy;
+}
+
+export interface CpuBy {
+  used: number;
+  chats: { name: string; title: string; pct: number; top: string | null; n: number }[];
+  other: { pct: number; top: string | null };
 }
 
 export interface GpuStats {

@@ -119,9 +119,110 @@ declare namespace SHARED_CHAT {
     title: string;
     text: string;
   }
+
+  type SignalId = 'you' | 'failed' | 'limit' | 'question' | 'done' | 'working' | 'quiet' | 'background' | 'rest';
+
+  interface Signal {
+    id: SignalId;
+    word: string;
+    long: string;
+    detail: string;
+    tone: 'perm' | 'err' | 'limit' | 'need' | 'done' | 'work' | 'wait' | 'bg' | 'idle';
+    shape: 'bang' | 'tri' | 'bars' | 'ask' | 'check' | 'dots' | 'dash' | 'ring' | 'none';
+    fill: boolean;
+    tag: boolean;
+    bold: boolean;
+    counts: boolean;
+    going: boolean;
+    since: number | null;
+    dim: boolean;
+  }
+
+  interface SignalChat {
+    status?: {
+      key?: string;
+      since?: number | null;
+      agents?: number;
+      commands?: number;
+      servers?: number;
+      queued?: number;
+      needs?: boolean;
+      needsKind?: 'sudo' | 'secret' | 'delete' | 'login' | null;
+      quietSince?: number | null;
+      asks?: string | null;
+      open?: 'question' | 'failed' | null;
+      stale?: boolean;
+      heardAt?: number | null;
+    } | null;
+    ask?: { what?: string | null; at?: number | null; async?: boolean; questions?: { question: string }[] | null } | null;
+    lastMessage?: string | null;
+    lastPrompt?: string | null;
+    lastTool?: string | null;
+    limitText?: string | null;
+    doneAt?: number | null;
+    interrupted?: boolean;
+    settled?: { at: number } | null;
+  }
+
+  interface Load {
+    pct: number;
+    top: string | null;
+    n: number;
+    chip: boolean;
+    hot: boolean;
+  }
+
+  interface CpuBy {
+    used: number;
+    chats: { name: string; title: string; pct: number; top: string | null; n: number }[];
+    other: { pct: number; top: string | null };
+  }
+
+  interface Glance {
+    now: string | null;
+    nowAt: number | null;
+    steps: string[];
+    turnAt: number | null;
+    agents: string[];
+    commands: { what: string; at: number | null }[];
+    servers: { what: string; port: number | null }[];
+  }
+
+  interface GlanceRow {
+    label: string;
+    text: string;
+    kind: 'big' | 'plain' | 'steps' | 'warn';
+  }
+
+  interface Rollup {
+    you: number;
+    fresh: number;
+    machine: number;
+    open: number;
+  }
 }
 
 declare const SHARED_CHAT: {
+  SIGNALS: SHARED_CHAT.SignalId[];
+  SEEN_DWELL_MS: number;
+  HOLD_MS: number;
+  GLANCE_OPEN_MS: number;
+  GLANCE_WARM_MS: number;
+  GLANCE_CLOSE_MS: number;
+  GLANCE_POLL_MS: number;
+  signalOf(claude: SHARED_CHAT.SignalChat | null | undefined): SHARED_CHAT.Signal;
+  glanceOf(
+    claude: SHARED_CHAT.SignalChat | null | undefined,
+    load: SHARED_CHAT.Load | null | undefined,
+    glance: SHARED_CHAT.Glance | null | undefined,
+    now: number,
+  ): { sig: SHARED_CHAT.Signal; rows: SHARED_CHAT.GlanceRow[] };
+  rollupOf(claudes: (SHARED_CHAT.SignalChat | null | undefined)[]): SHARED_CHAT.Rollup;
+  spanText(ms: number): string;
+  signalTitle(sig: SHARED_CHAT.Signal, now: number, load?: SHARED_CHAT.Load | null): string;
+  loadText(load: SHARED_CHAT.Load | null | undefined, narrow?: boolean): string;
+  cpuLine(cpuBy: SHARED_CHAT.CpuBy | null | undefined): string;
+  holdSignal(prev: { sig: SHARED_CHAT.Signal; at: number } | null | undefined, next: SHARED_CHAT.Signal, now: number): SHARED_CHAT.Signal;
   workOf(
     live: { up?: boolean; stale?: boolean; state?: string | null; since?: number | null; turn?: { startedAt: number } | null } | null | undefined,
     claude?: { state?: string | null; since?: number | null; mode?: string | null; hooked?: boolean } | null,
