@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useState } from 'react'
+import { useContext, useLayoutEffect, useState } from 'react'
 import { Accessible } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { List, ListDataSource, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
@@ -19,7 +19,7 @@ import { isRunning, Notice, planData, PlanRow, planTitle, type NoticeData, type 
 import { openLink } from './rows/actions'
 import { Press } from './rows/parts'
 import { swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
-import { Mark } from './signal'
+import { Mark, Shown } from './signal'
 import { color, radius, space, type } from './theme'
 import { SpendCard, type LimitData, type SpendData } from './Usage'
 
@@ -32,7 +32,6 @@ const TITLE_LINE = 32
 
 const panel = { background: color.surface, borderColor: color.line, cornerRadius: radius.card }
 
-export const OverviewShown = createContext(true)
 
 export function amount(bytes: number): string {
   const [size, unit] = bytes >= 2 ** 40 ? [2 ** 40, 'TB'] : [2 ** 30, 'GB']
@@ -237,7 +236,7 @@ function Tile({ label, pct, detail, note, times, values, tint, dim }: { label: s
 }
 
 function Tiles({ connection }: Items['tiles']) {
-  const shown = useContext(OverviewShown)
+  const shown = useContext(Shown)
   const stats = useWhileShown(shown, connection.subscribeStats, connection.stats)
   const history = useWhileShown(shown, connection.subscribeStats, connection.history)
   const link = useWhileShown(shown, connection.subscribe, connection.link)
@@ -291,7 +290,7 @@ function batteryMeter({ pct, ac, status, minsLeft }: BatteryStats) {
 }
 
 function Meters({ connection }: Items['meters']) {
-  const shown = useContext(OverviewShown)
+  const shown = useContext(Shown)
   const stats = useWhileShown(shown, connection.subscribeStats, connection.stats)
   const link = useWhileShown(shown, connection.subscribe, connection.link)
   if (!stats) return <View />
@@ -398,7 +397,7 @@ export function Overview({ connection, plans, server, onOpen, onGlance, onPlan, 
   onAllChats: () => void
 }) {
   const safe = useSafeAreaInsets()
-  const shown = useContext(OverviewShown)
+  const shown = useContext(Shown)
   const projects = useWhileShown(shown, connection.subscribe, () => connection.state()?.projects)
   const claude = useWhileShown(shown, connection.subscribe, () => connection.state()?.claude)
   const host = useWhileShown(shown, connection.subscribe, () => connection.state()?.host)

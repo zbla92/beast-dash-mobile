@@ -14,9 +14,10 @@ import { Downloads } from './Downloads'
 import { Appear, BottomFade, DemoMark, Float, Icon, IconButton, LiveCapsule, NextCapsule, TopItems } from './kit'
 import type { IconName } from './icons'
 import { nextWaiting } from './next'
-import { Overview, OverviewShown } from './Overview'
+import { Overview } from './Overview'
 import { Press } from './rows/parts'
 import { textScale, weight } from './rows/tokens'
+import { Shown } from './signal'
 import { color, radius, space, TOUCH, type } from './theme'
 
 function useFocused() {
@@ -145,11 +146,15 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
 
   const content: Record<HomeTab, () => ReactNode> = {
     overview: () => (
-      <OverviewShown.Provider value={focused && tab === 'overview'}>
+      <Shown.Provider value={focused && tab === 'overview'}>
         <Overview connection={connection} plans={plans} server={server} onOpen={onOpen} onGlance={onGlance} onPlan={onPlan} onArchived={(title, id) => setArchived({ words: `Archived ${title}`, id })} onSignIn={onSignIn} onAllChats={() => show('chats')} />
-      </OverviewShown.Provider>
+      </Shown.Provider>
     ),
-    chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} plans={plans} server={server} write={write} onOpen={onOpen} onGlance={onGlance} />,
+    chats: () => (
+      <Shown.Provider value={focused && tab === 'chats'}>
+        <Chats shown={focused && tab === 'chats'} connection={connection} plans={plans} server={server} write={write} onOpen={onOpen} onGlance={onGlance} />
+      </Shown.Provider>
+    ),
     downloads: () => <Downloads path="" shown={focused && tab === 'downloads'} connection={connection} api={api} onFolder={onFolder} onFile={onFile} />,
   }
 

@@ -20,7 +20,7 @@ const navigation = { isFocused: () => focused, addListener: (_: string, fn: () =
 mock.module('nitro-ui-navigation', () => ({ useNavigation: () => navigation }))
 mock.module('nitro-ui-renderer/hybrids', () => ({ ImageFactory: {}, ImageLoader: class {} }))
 mock.module('nitro-ui-renderer', () => ({
-  AnimationCurve: {}, processColor: () => 0, GestureRecognizerState: { Began: 'began' }, Keyboard: { dismiss: () => {} }, ListDataSource: class { items: unknown[] = []; replaceData(items: unknown[]) { this.items = items } },
+  AnimationCurve: {}, Application: { state: 'active', addOnStateChangedListener: () => ({ remove: () => {} }) }, processColor: () => 0, GestureRecognizerState: { Began: 'began' }, Keyboard: { dismiss: () => {} }, ListDataSource: class { items: unknown[] = []; replaceData(items: unknown[]) { this.items = items } },
   Image: 'Image', List: 'List', ScrollView: 'ScrollView', ScrollViewContent: 'ScrollViewContent', Text: 'Text', TextInput: 'TextInput', View: 'View',
   LongPressGestureRecognizer: class {}, TapGestureRecognizer: class {}, PanGestureRecognizer: class {},
   useKeyboardInset: () => 0, useSafeAreaInsets: () => ({ top: 59, right: 0, bottom: 34, left: 0 }), useViewSize: () => ({ ref: () => {}, size: { width: 390, height: 60 } }),
@@ -29,6 +29,7 @@ mock.module('nitro-ui-renderer', () => ({
 
 const { ChatScreen } = await import('../src/ui/ChatScreen')
 const { Home } = await import('../src/ui/Home')
+const { Dots, Shown } = await import('../src/ui/signal')
 const { createFinds } = await import('../src/core/find')
 const fromRenderer = createRequire(realpathSync(new URL('../node_modules/nitro-ui-renderer/package.json', import.meta.url).pathname))
 const createReconciler = fromRenderer('react-reconciler')
@@ -42,7 +43,7 @@ const drop = (parent: Node, child: Node) => {
   parent.children = parent.children.filter(node => node !== child)
 }
 const nothing = () => {}
-const view = { text: '', setText: () => {}, blur: () => true, focus: () => {}, getFrameInWindow: () => ({ x: 0, y: 0, width: 390, height: 700 }), animate: () => ({ startAnimation: nothing }), animateSpring: () => ({ startAnimation: nothing }), setScale: nothing }
+const view = { text: '', setText: () => {}, blur: () => true, focus: () => {}, getFrameInWindow: () => ({ x: 0, y: 0, width: 390, height: 700 }), animate: () => ({ startAnimation: nothing }), animateSpring: () => ({ startAnimation: nothing }), setScale: nothing, setTranslation: nothing }
 const reconciler = createReconciler({
   supportsMutation: true, supportsMicrotasks: true, isPrimaryRenderer: true, noTimeout: -1, NotPendingTransition: null, HostTransitionContext: { $$typeof: Symbol.for('react.context'), _currentValue: null, _currentValue2: null },
   createInstance: (type: string, props: Node['props']): Node => ({ type, props, children: [] }),
@@ -85,6 +86,7 @@ function mount(element: ReactNode) {
   show(element)
   return {
     flush,
+    show,
     nodes: () => every(root),
     counted(work: () => void) {
       renders = 0
@@ -167,6 +169,29 @@ const patches = (screen: { counted(work: () => void): number; flush(): void }, w
   })
 
 describe('screens redraw only for what they show', () => {
+  test('the working dots move only where somebody sees them', () => {
+    const { setInterval: every, clearInterval: cancel } = globalThis
+    const loops = new Set<unknown>()
+    globalThis.setInterval = ((run: () => void, ms: number) => {
+      const loop = every(run, ms)
+      loops.add(loop)
+      return loop
+    }) as typeof setInterval
+    globalThis.clearInterval = ((loop: ReturnType<typeof setInterval>) => {
+      loops.delete(loop)
+      cancel(loop)
+    }) as typeof clearInterval
+    const dots = (shown: boolean) => <Shown.Provider value={shown}><Dots tint="#fff" size={4} still={false} /></Shown.Provider>
+    const screen = mount(dots(true))
+    expect(loops.size).toBe(1)
+    screen.show(dots(false))
+    expect(loops.size).toBe(0)
+    screen.show(dots(true))
+    expect(loops.size).toBe(1)
+    screen.show(null)
+    Object.assign(globalThis, { setInterval: every, clearInterval: cancel })
+  })
+
   test('an open chat stays still while another chat works', () => {
     const dash = dashboard()
     const screen = chatScreen(dash)

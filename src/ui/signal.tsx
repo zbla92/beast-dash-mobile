@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { BDChrome } from 'app-bdchrome'
 import { AnimationCurve, Application, Image, Text, View, type ViewRef } from 'nitro-ui-renderer'
 import askMark from '../assets/icons/sig-ask-mark.png'
@@ -49,16 +49,21 @@ export function Glyph({ shape, fill, tint, size }: { shape: Drawn; fill: boolean
   )
 }
 
+export const Shown = createContext(true)
+
 const watchApp = (changed: () => void) => {
   const subscription = Application.addOnStateChangedListener(changed)
   return subscription.remove
 }
-const isAway = () => Application.state === 'background'
+const isAppAway = () => Application.state === 'background'
+
+export const useAway = () => useSyncExternalStore(watchApp, isAppAway)
 
 export function Dots({ tint, size, still }: { tint: string; size: number; still: boolean }) {
   const dots = useRef<(ViewRef | null)[]>([])
-  const away = useSyncExternalStore(watchApp, isAway)
-  const held = still || away || BDChrome.reduceMotion()
+  const shown = useContext(Shown)
+  const away = useAway()
+  const held = still || !shown || away || BDChrome.reduceMotion()
   useEffect(() => {
     const move = (dot: ViewRef | null | undefined, opacity: number, lift: number) =>
       dot?.animate(DOT_HALF / 1000, AnimationCurve.EaseInOut, () => {

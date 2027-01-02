@@ -11,7 +11,8 @@ import { ports } from '../../src/platform/ports'
 import { App, type Device, type Routes } from '../../src/ui/App'
 import { pageAfter, pageOffset, type LimitCardsData } from '../../src/ui/LimitCards'
 import { columns, levelTint } from '../../src/ui/Meter'
-import { amount, limitData, Overview, overviewItems, OverviewShown, untilText } from '../../src/ui/Overview'
+import { amount, limitData, Overview, overviewItems, untilText } from '../../src/ui/Overview'
+import { Shown } from '../../src/ui/signal'
 import { color } from '../../src/ui/theme'
 
 const URL = 'http://127.0.0.1:8799'
@@ -133,9 +134,9 @@ const nextStats = () =>
 
 const overview = (seen: Connection, shown: boolean) => (
   <View style={{ background: color.bg }} layout={{ flex: 1 }}>
-    <OverviewShown.Provider value={shown}>
+    <Shown.Provider value={shown}>
       <Overview connection={seen} plans={plans} server={server} onOpen={nothing} onGlance={nothing} onPlan={nothing} onArchived={nothing} onSignIn={nothing} onAllChats={nothing} />
-    </OverviewShown.Provider>
+    </Shown.Provider>
   </View>
 )
 
