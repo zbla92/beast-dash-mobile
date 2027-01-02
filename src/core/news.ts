@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010204,
+    date: '2 January 2027',
+    items: [
+      { title: 'Limit bars are round at the end', text: 'The faint part of a limit bar, which shows where you will be at the reset, now ends round like the rest of the bar.' },
+    ],
+  },
+  {
     build: 27010203,
     date: '2 January 2027',
     items: [
