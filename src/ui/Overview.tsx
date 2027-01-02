@@ -100,7 +100,7 @@ type Items = {
   limits: LimitCardsData
 }
 
-type KindLine = { key: string; shape: 'bang' | 'check' | 'dots' | 'ask'; fill: boolean; tone: 'perm' | 'done' | 'work' | 'wait'; words: string; names: string; first: string }
+type KindLine = { key: string; shape: 'bang' | 'check' | 'dots' | 'ask' | 'bars'; fill: boolean; tone: 'perm' | 'done' | 'work' | 'wait' | 'limit'; words: string; names: string; first: string }
 
 function titleLines(chats: Session[], projects: Project[]): KindLine[] {
   const shown = chats.map((session) => ({ session, sig: signalFor(session.claude!) }))
@@ -110,6 +110,7 @@ function titleLines(chats: Session[], projects: Project[]): KindLine[] {
     .map(([id, word]) => ({ word, list: shown.filter(({ sig }) => !sig.counts && sig.id === id) }))
     .filter(({ list }) => list.length > 0)
   const open = shown.filter(({ sig }) => !sig.counts && !sig.fill && !sig.dim && !['done', 'working', 'quiet', 'background'].includes(sig.id))
+  const limit = shown.filter(({ sig }) => sig.id === 'limit')
   const line = (kind: Pick<KindLine, 'key' | 'shape' | 'fill' | 'tone'>, list: typeof shown, words: string): KindLine[] =>
     list.length === 0 ? [] : [{ ...kind, words, names: list.map(({ session }) => chatName(session, projects).title).join(', '), first: list[0]!.session.name }]
   return [
@@ -117,6 +118,7 @@ function titleLines(chats: Session[], projects: Project[]): KindLine[] {
     ...line({ key: 'new', shape: 'check', fill: true, tone: 'done' }, fresh, `${fresh.length} new`),
     ...line({ key: 'machine', shape: 'dots', fill: true, tone: 'work' }, machine.flatMap(({ list }) => list), machine.map(({ word, list }) => `${list.length} ${word}`).join(' · ')),
     ...line({ key: 'open', shape: 'ask', fill: false, tone: 'wait' }, open, `${open.length} unanswered`),
+    ...line({ key: 'limit', shape: 'bars', fill: true, tone: 'limit' }, limit, `${limit.length} at the limit`),
   ]
 }
 
@@ -317,7 +319,7 @@ function Title({ lines, lit, live, open }: Items['title']) {
         </View>
       </Accessible>
       <View style={{ opacity: lit ? 1 : DIM }}>
-        {lines.length === 0 && <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ paddingHorizontal: space.xs }}>All quiet</Text>}
+        {lines.length === 0 && <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ paddingHorizontal: space.xs }}>Nothing is running and nothing waits for you</Text>}
         {lines.map((line) => (
           <Accessible key={line.key} label={`${line.words}, ${line.names}`} role="button" ripple={color.ripple} style={{ cornerRadius: radius.card }}>
             <Press onTap={() => open(line.first)} layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: TITLE_LINE, paddingHorizontal: space.xs }}>

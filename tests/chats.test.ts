@@ -62,7 +62,7 @@ const rowOf = (items: ReturnType<typeof build>, key: string) => {
 
 describe('chat list items', () => {
   test('a group counts who needs you, what is new and what works, and a changed count redraws the label', () => {
-    const counts = (list: Session[]) => build({ sessions: list }).flatMap((item) => (item.type === 'org' ? [[item.data.name, item.data.you, item.data.fresh, item.data.machine]] : []))
+    const counts = (list: Session[]) => build({ sessions: list }).flatMap((item) => (item.type === 'org' ? [[item.data.name, item.data.you, item.data.fresh, item.data.working]] : []))
     const busy = chat('busy', 'w', { state: 'working' })
     expect(counts([...sessions, busy])).toEqual([['Home', 0, 1, 0], ['Workshop', 1, 0, 1], ['Other', 0, 0, 0]])
     const label = (list: Session[]) => build({ sessions: list }).find((item) => item.key === 'org:Workshop')!

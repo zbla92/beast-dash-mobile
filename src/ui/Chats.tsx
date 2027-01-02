@@ -94,7 +94,7 @@ type Items = {
   banner: { words: string; retry: () => void; browser?: () => void }
   title: Record<string, never>
   empty: { loaded: boolean }
-  org: { name: string; you: number; fresh: number; machine: number; lit: boolean }
+  org: { name: string; you: number; fresh: number; working: number; lit: boolean }
   chat: ChatData & SwipeData & { working: boolean }
 }
 
@@ -185,8 +185,8 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
 }
 
 const orgCounts = (sessions: Session[]) => {
-  const { you, fresh, machine } = SHARED_CHAT.rollupOf(sessions.map((session) => keyed(session.claude!)))
-  return { you, fresh, machine }
+  const { you, fresh } = SHARED_CHAT.rollupOf(sessions.map((session) => keyed(session.claude!)))
+  return { you, fresh, working: sessions.filter((session) => signalFor(session.claude!).id === 'working').length }
 }
 
 export function chatItems({ sessions, projects, plans, loaded, link, savedAt, now, swiped, removals, open, glance, grab, swipe, remove, retry, browser }: {
@@ -305,7 +305,7 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
 const ORG_COUNTS = [
   { key: 'you', sig: { shape: 'bang', fill: true, tone: 'perm' }, words: (n: number) => `${n} ${n === 1 ? 'needs' : 'need'} you` },
   { key: 'fresh', sig: { shape: 'check', fill: true, tone: 'done' }, words: (n: number) => `${n} done` },
-  { key: 'machine', sig: { shape: 'dots', fill: true, tone: 'work' }, words: (n: number) => `${n} working` },
+  { key: 'working', sig: { shape: 'dots', fill: true, tone: 'work' }, words: (n: number) => `${n} working` },
 ] as const
 
 function OrgLabel({ name, lit, ...counts }: Items['org']) {

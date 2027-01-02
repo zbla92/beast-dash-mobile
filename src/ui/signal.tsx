@@ -34,8 +34,8 @@ const outlined: Partial<Record<Drawn, Art>> = { tri: { base: triOpen }, ask: { b
 const DOT_CYCLE = 1200
 const DOT_DELAY = 160
 const DOT_HALF = 360
-const DOT_REST = 0.25
-const DOT_STILL = 0.35
+const DOT_REST = 0.5
+const DOT_STILL = 0.5
 const DOT_LIFT = -1.5
 
 export function Glyph({ shape, fill, tint, size }: { shape: Drawn; fill: boolean; tint: string; size: number }) {
