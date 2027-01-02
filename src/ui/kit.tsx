@@ -663,11 +663,12 @@ export function GroupRow({ label, icon, leading, value, on, chevron, selected, d
   )
 }
 
-export function SectionLabel({ title, inset = 20 }: { title: string; inset?: number }) {
+export function SectionLabel({ title, inset = 20, spoken = title, children }: { title: string; inset?: number; spoken?: string; children?: ReactNode }) {
   return (
-    <Accessible label={title} role="header">
-      <View layout={{ paddingTop: 20, paddingBottom: space.sm, paddingHorizontal: inset }}>
-        <Text {...type.caption} color={color.dim} numberOfLines={1} iosRenderer="core-text">{title.toUpperCase()}</Text>
+    <Accessible label={spoken} role="header">
+      <View layout={{ paddingTop: 20, paddingBottom: space.sm, paddingHorizontal: inset, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Text {...type.caption} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title.toUpperCase()}</Text>
+        {children}
       </View>
     </Accessible>
   )

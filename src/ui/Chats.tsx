@@ -13,7 +13,7 @@ import SHARED_CHAT from '../core/shared-chat.cjs'
 import { isBlocked, isLit, linkWords } from './chatChrome'
 import { Avatar, Banner, SectionLabel, Tag, TITLE_INSET, useNow, useRowFill } from './kit'
 import { Ring } from './Meter'
-import { isWorking, listOrder, signalFor, toneTint, type Signal } from './next'
+import { isWorking, keyed, listOrder, signalFor, toneTint, type Signal } from './next'
 import { openLink } from './rows/actions'
 import { accountTint, techGlyph, textScale, weight } from './rows/tokens'
 import { CpuChip, Mark } from './signal'
@@ -94,7 +94,7 @@ type Items = {
   banner: { words: string; retry: () => void; browser?: () => void }
   title: Record<string, never>
   empty: { loaded: boolean }
-  org: { name: string }
+  org: { name: string; you: number; fresh: number; machine: number; lit: boolean }
   chat: ChatData & SwipeData & { working: boolean }
 }
 
@@ -184,6 +184,11 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
   }
 }
 
+const orgCounts = (sessions: Session[]) => {
+  const { you, fresh, machine } = SHARED_CHAT.rollupOf(sessions.map((session) => keyed(session.claude!)))
+  return { you, fresh, machine }
+}
+
 export function chatItems({ sessions, projects, plans, loaded, link, savedAt, now, swiped, removals, open, glance, grab, swipe, remove, retry, browser }: {
   sessions: Session[]
   projects: Project[]
@@ -207,7 +212,7 @@ export function chatItems({ sessions, projects, plans, loaded, link, savedAt, no
   if (chats.length === 0) items.push({ type: 'empty', key: 'empty', data: { loaded } })
   chats.forEach(({ session, org }, i) => {
     const first = chats[i - 1]?.org !== org
-    if (first) items.push({ type: 'org', key: `org:${org}`, data: { name: org || 'Other' } })
+    if (first) items.push({ type: 'org', key: `org:${org}`, data: { name: org || 'Other', ...orgCounts(chats.filter((chat) => chat.org === org).map((chat) => chat.session)), lit: isLit(link) } })
     items.push({
       type: 'chat',
       key: session.name,
@@ -274,7 +279,7 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
           <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }}>
             <Avatar project={project} size={36} live={lit} />
           </View>
-          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingVertical: space.sm }}>
+          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 2, paddingVertical: space.sm }}>
             <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: type.body.lineHeight }}>
               <Text {...type.body} fontWeight={weight(bold ? 'bold' : 'regular')} color={lit ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
               {chip ? <CpuChip text={narrow ? chipShort : chip} hot={chipHot} /> : null}
@@ -294,6 +299,28 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
         </View>
       </Accessible>
     </View>
+  )
+}
+
+const ORG_COUNTS = [
+  { key: 'you', sig: { shape: 'bang', fill: true, tone: 'perm' }, words: (n: number) => `${n} ${n === 1 ? 'needs' : 'need'} you` },
+  { key: 'fresh', sig: { shape: 'check', fill: true, tone: 'done' }, words: (n: number) => `${n} done` },
+  { key: 'machine', sig: { shape: 'dots', fill: true, tone: 'work' }, words: (n: number) => `${n} working` },
+] as const
+
+function OrgLabel({ name, lit, ...counts }: Items['org']) {
+  const shown = ORG_COUNTS.filter(({ key }) => counts[key] > 0)
+  return (
+    <SectionLabel title={name} spoken={[name, ...shown.map(({ key, words }) => words(counts[key]))].join(', ')}>
+      <View style={{ opacity: lit ? 1 : OFFLINE }} layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        {shown.map(({ key, sig }) => (
+          <View key={key} layout={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Mark sig={sig} size={12} dot={3} still />
+            <Text {...type.monoSm} color={color.muted} numberOfLines={1} iosRenderer="core-text">{String(counts[key])}</Text>
+          </View>
+        ))}
+      </View>
+    </SectionLabel>
   )
 }
 
@@ -321,7 +348,7 @@ const renderers: ListRenderers<Items> = {
       )}
     </View>
   ),
-  org: ({ item }) => <SectionLabel title={item.data.name} />,
+  org: ({ item }) => <OrgLabel {...item.data} />,
   chat: ({ item }) => (
     <SwipeRow {...item.data} action="Kill" question={item.data.working ? 'Stop it?' : undefined} icon="power" tint={color.red}>
       <ChatRow {...item.data} bare />

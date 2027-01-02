@@ -255,9 +255,9 @@ describe('a chat row', () => {
       </Tree>,
     )
     const views = screen.props(View)
-    expect(views.filter((props) => props.layout?.minHeight === 66).map((props) => props.style.background)).toEqual(rows.map(() => color.surface))
+    expect(views.filter((props) => props.layout?.minHeight === 64).map((props) => props.style.background)).toEqual(rows.map(() => color.surface))
     expect(views.filter((props) => props.layout?.width === 3)).toHaveLength(0)
-    expect(screen.props(Tag).map((props) => props.word).sort()).toEqual(['Allow', 'Answer'])
+    expect(screen.props(Tag).map((props) => props.word).sort()).toEqual(['Allow', 'Allow', 'Answer', 'Failed'])
   })
 
   it('has the ring of its plan, and only then', async () => {

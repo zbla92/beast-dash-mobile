@@ -61,6 +61,15 @@ const rowOf = (items: ReturnType<typeof build>, key: string) => {
 }
 
 describe('chat list items', () => {
+  test('a group counts who needs you, what is new and what works, and a changed count redraws the label', () => {
+    const counts = (list: Session[]) => build({ sessions: list }).flatMap((item) => (item.type === 'org' ? [[item.data.name, item.data.you, item.data.fresh, item.data.machine]] : []))
+    const busy = chat('busy', 'w', { state: 'working' })
+    expect(counts([...sessions, busy])).toEqual([['Home', 0, 1, 0], ['Workshop', 1, 0, 1], ['Other', 0, 0, 0]])
+    const label = (list: Session[]) => build({ sessions: list }).find((item) => item.key === 'org:Workshop')!
+    expect(sameItem(label(sessions), label(sessions))).toBe(true)
+    expect(sameItem(label(sessions), label([...sessions, busy]))).toBe(false)
+  })
+
   test('a title, then one labelled panel per org with the rest under Other', () => {
     expect(build().map((item) => item.key)).toEqual(['title', 'org:Home', 'done', 'org:Workshop', 'ask', 'idle', 'org:', 'loose'])
     expect(build().flatMap((item) => (item.type === 'org' ? [item.data.name] : []))).toEqual(['Home', 'Workshop', 'Other'])
@@ -127,10 +136,10 @@ describe('chat list items', () => {
     expect((['permission', 'working', 'needs-you', 'error', 'limit', 'idle'] as const).map((state) => words({ state }))).toEqual(['Allow', 'Working', 'Done', 'Failed', 'Limit', ''])
   })
 
-  test('a change in one chat changes only its row', () => {
+  test('a change in one chat changes only its row and the count of its group', () => {
     const before = build()
     const after = build({ sessions: sessions.map((session) => (session.name === 'idle' ? chat('idle', 'w', { state: 'working', lastPrompt: 'Tone it down' }) : session)) })
-    expect(after.filter((item, i) => !sameItem(before[i]!, item)).map((item) => item.key)).toEqual(['idle'])
+    expect(after.filter((item, i) => !sameItem(before[i]!, item)).map((item) => item.key)).toEqual(['org:Workshop', 'idle'])
   })
 
   test('a chat that joins a group moves the panel corner off the old last row', () => {
