@@ -7,6 +7,7 @@ const COLUMNS = 45
 const COLUMN_MS = 4 * 2000
 const FAINT = 0.3
 const LABEL_WIDTH = 64
+const SEAM = 0.5
 
 export const levelTint = (value: number, warn: number, hot: number): string => (value > hot ? color.red : value > warn ? color.amber : color.cyan)
 
@@ -27,6 +28,33 @@ export function Bar({ pct, tint }: { pct: number; tint: string }) {
   return (
     <View style={{ background: color.panel2, cornerRadius: radius.pill }} layout={{ height: 4, overflow: 'hidden' }}>
       <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ height: 4, width: `${within(pct)}%` }} />
+    </View>
+  )
+}
+
+export function Ring({ pct, size, tint }: { pct: number; size: number; tint: string }) {
+  const half = size / 2
+  const turn = within(pct) * 3.6
+  const circle = (left: number, opacity = 1) => (
+    <View style={{ borderColor: tint, cornerRadius: half, opacity }} layout={{ position: 'absolute', left, top: 0, width: size, height: size, borderWidth: size * 0.16 }} />
+  )
+  const arc = (side: number, degrees: number) => (
+    <View layout={{ position: 'absolute', left: side, top: 0, width: half, height: size, overflow: 'hidden' }}>
+      <View style={{ rotate: degrees }} layout={{ position: 'absolute', left: -side, top: 0, width: size, height: size }}>
+        <View layout={{ position: 'absolute', left: half - side, top: 0, width: half, height: size, overflow: 'hidden' }}>{circle(side - half)}</View>
+      </View>
+    </View>
+  )
+  const firstHalf = (
+    <View layout={{ position: 'absolute', left: half - SEAM, top: 0, width: half + SEAM, height: size, overflow: 'hidden' }}>{circle(SEAM - half)}</View>
+  )
+  return (
+    <View layout={{ width: size, height: size }}>
+      {circle(0, 0.25)}
+      {turn < 180 && arc(half, turn)}
+      {turn >= 180 && turn < 360 && firstHalf}
+      {turn > 180 && turn < 360 && arc(0, turn - 180)}
+      {turn === 360 && circle(0)}
     </View>
   )
 }

@@ -142,7 +142,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
 
   const rows = (group: string, list: Session[]) =>
     list.forEach((session, i) =>
-      items.push({ type: 'chat', key: `${group}:${session.name}`, data: chatData(session, projects, { link, savedAt, now, open, first: i === 0, last: i === list.length - 1 }) }),
+      items.push({ type: 'chat', key: `${group}:${session.name}`, data: chatData(session, projects, { link, plans, savedAt, now, open, first: i === 0, last: i === list.length - 1 }) }),
     )
   const logins = accountCards(state).map((card) => ({
     account: card.account,

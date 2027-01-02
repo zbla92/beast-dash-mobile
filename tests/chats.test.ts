@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test'
-import type { ClaudeInfo, Link, Project, Session } from '../src/core/contract'
+import type { ClaudeInfo, Link, PlanSummary, Project, Session } from '../src/core/contract'
 import type { Removal } from '../src/ui/Swipe'
 
 mock.module('nitro-ui-core', () => ({ Platform: { OS: 'ios' } }))
@@ -49,8 +49,8 @@ const sessions = [
   chat('done', 'h', { state: 'needs-you', lastMessage: 'All done.' }),
 ]
 
-const build = (over: { sessions?: Session[]; link?: Link; savedAt?: number | null; loaded?: boolean; swiped?: string; removals?: ReadonlyMap<string, Removal<Session>> } = {}) =>
-  chatItems({ sessions, projects, loaded: true, link: 'live', savedAt: null, now: NOW, swiped: null, removals: new Map(), open: () => {}, grab: () => {}, swipe: () => {}, remove: () => {}, retry: () => {}, browser: () => {}, ...over })
+const build = (over: { sessions?: Session[]; plans?: PlanSummary[]; link?: Link; savedAt?: number | null; loaded?: boolean; swiped?: string; removals?: ReadonlyMap<string, Removal<Session>> } = {}) =>
+  chatItems({ sessions, projects, plans: null, loaded: true, link: 'live', savedAt: null, now: NOW, swiped: null, removals: new Map(), open: () => {}, grab: () => {}, swipe: () => {}, remove: () => {}, retry: () => {}, browser: () => {}, ...over })
 
 const rowOf = (items: ReturnType<typeof build>, key: string) => {
   const found = items.find((item) => item.type === 'chat' && item.key === key)
@@ -113,6 +113,18 @@ describe('chat list items', () => {
     const before = build()
     const after = build({ sessions: [...sessions, chat('more', 'w')] })
     expect(sameItem(before[5]!, after[5]!)).toBe(false)
+  })
+
+  test('a chat with a plan carries its progress, amber while a question waits, and is drawn again when the plan moves', () => {
+    const plan = { id: 'w/menu', sessions: ['idle'], archived: null, done: 2, total: 8, pct: 25, complete: false, waiting: [] } as unknown as PlanSummary
+    const at = (over: Partial<PlanSummary>) => build({ plans: [{ ...plan, ...over }] })
+    const row = (items: ReturnType<typeof build>) => items.find((item) => item.key === 'idle')!
+    expect(rowOf(at({}), 'ask').planPct).toBeNull()
+    expect(rowOf(at({}), 'idle')).toMatchObject({ planPct: 25, planTint: '#4f9dff', planWords: 'plan, 2 of 8 tasks done' })
+    expect(rowOf(at({ waiting: [{}] as PlanSummary['waiting'] }), 'idle')).toMatchObject({ planTint: '#f5b342', planWords: 'plan, 2 of 8 tasks done, a question waits' })
+    expect(rowOf(at({ done: 8, pct: 100, complete: true }), 'idle').planTint).toBe('#40c977')
+    expect(rowOf(at({ archived: '2027-01-02' }), 'idle').planPct).toBeNull()
+    expect(sameItem(row(at({})), row(at({ done: 3, pct: 38 })))).toBe(false)
   })
 
   test('a killed chat that the server dropped leaves from its own place, and a chat that ended elsewhere is just gone', () => {

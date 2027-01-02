@@ -148,7 +148,7 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
         <Overview connection={connection} plans={plans} server={server} onOpen={onOpen} onPlan={onPlan} onArchived={(title, id) => setArchived({ words: `Archived ${title}`, id })} onSignIn={onSignIn} onAllChats={() => show('chats')} />
       </OverviewShown.Provider>
     ),
-    chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} server={server} write={write} onOpen={onOpen} />,
+    chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} plans={plans} server={server} write={write} onOpen={onOpen} />,
     downloads: () => <Downloads path="" shown={focused && tab === 'downloads'} connection={connection} api={api} onFolder={onFolder} onFile={onFile} />,
   }
 

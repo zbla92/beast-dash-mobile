@@ -9,6 +9,7 @@ import { createPulls } from '../../src/core/pulls'
 import { createImages } from '../../src/core/siteIcons'
 import { PullsContext } from '../../src/ui/pulls'
 import { chatData, ChatRow } from '../../src/ui/Chats'
+import { Ring } from '../../src/ui/Meter'
 import { Tag } from '../../src/ui/kit'
 import type { RowActions } from '../../src/ui/rows/actions'
 import { BlockView } from '../../src/ui/rows/Blocks'
@@ -234,6 +235,7 @@ describe('a chat row', () => {
   const rows = states.map(([key, link], i) =>
     chatData({ name: `claude-${i}`, claude: { state: 'idle', status: { key }, lastPrompt: 'Run the tests' } } as unknown as Session, [], {
       link,
+      plans: null,
       savedAt: null,
       now: 0,
       open: () => {},
@@ -256,4 +258,16 @@ describe('a chat row', () => {
     expect(views.filter((props) => props.layout?.width === 3)).toHaveLength(0)
     expect(screen.props(Tag).map((props) => props.word).sort()).toEqual(['Allow', 'Answer'])
   })
+
+  it('has the ring of its plan, and only then', async () => {
+    const screen = createScreen()
+    const plans = [0, 25, 62, 100].map((planPct) => ({ ...rows[0]!, title: `${planPct}%`, planPct, planTint: planPct === 62 ? color.amber : planPct === 100 ? color.green : color.accent }))
+    await render(
+      <Tree ref={screen.ref}>
+        <View layout={{ width: COLUMN }}>
+          {[rows[0]!, ...plans].map((row, i) => <ChatRow key={i} {...row} />)}
+        </View>
+      </Tree>,
+    )
+    expect(screen.props(Ring).map((props) => props.pct)).toEqual([0, 25, 62, 100])  })
 })
