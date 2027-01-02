@@ -41,7 +41,7 @@ export function LimitMeter({ label, value, pct, tint, note, outlook }: LimitData
         {pct !== null && (
           <View layout={{ flex: 1, height: MARK, justifyContent: 'center' }}>
             <View style={{ background: color.panel2, cornerRadius: radius.pill }} layout={{ height: BAR, overflow: 'hidden' }}>
-              {reach !== null && <View style={{ background: early ? color.amber : tint, opacity: FAINT }} layout={{ position: 'absolute', left: 0, top: 0, height: BAR, width: `${Math.min(100, reach)}%` }} />}
+              {reach !== null && <View style={{ background: early ? color.amber : tint, cornerRadius: radius.pill, opacity: FAINT }} layout={{ position: 'absolute', left: 0, top: 0, height: BAR, width: `${Math.min(100, reach)}%` }} />}
               <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ height: BAR, width: `${Math.min(100, Math.max(0, pct))}%` }} />
             </View>
             {mark !== null && <View style={{ background: color.text }} layout={{ position: 'absolute', top: 0, left: `${mark}%`, marginLeft: -1, width: 2, height: MARK }} />}
