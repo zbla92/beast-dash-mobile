@@ -344,6 +344,7 @@ export function createDemo(base: DemoBase): Demo {
   const seedRoom = (seed: SeedChat) => {
     const room = addRoom(seed.name, seed.project, `${DEV_ROOT}/${seed.project}`, seed.label, historyOf(seed, startedAt, stepsOf));
     const since = startedAt - seed.minutesAgo * 60_000;
+    sessionOf(seed.name)!.load = seed.load;
     if (!seed.run) {
       update(room, { state: seed.unseen ? 'needs-you' : 'idle', since, lastEventAt: since, needsYou: !!seed.unseen, unseen: !!seed.unseen, ...seed.claude });
       return;

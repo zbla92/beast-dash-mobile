@@ -240,7 +240,7 @@ function StatusButton({ title, shape, tone, fill, duration, lit, live, glance }:
       <View
         gestureRecognizers={[tap, ...press.holds]}
         style={{ background: press.fill }}
-        layout={{ width: STATUS_WIDTH, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+        layout={{ width: STATUS_WIDTH, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}
       >
         <Mark sig={{ shape, tone, fill }} size={18} dot={5} still={!live} />
         {duration ? <Text {...type.monoSm} color={lit ? color.muted : color.dim} numberOfLines={1} iosRenderer="core-text">{duration}</Text> : null}

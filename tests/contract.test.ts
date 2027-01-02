@@ -164,6 +164,7 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
   good(await api.watching('phone-1', idle, true));
   good(await api.claudeSeen(idle));
   good(await api.claudeHandled(idle));
+  good(await api.claudeUnread(idle));
   good(await api.glance(idle));
   await api.clientLog({ ua: 'Beast Dash app', msg: 'Error: a', where: 'Chats' });
   expect(await call(`paste-image?ext=jpg&session=${idle}`, new ArrayBuffer(12))).toBe(200);
@@ -349,7 +350,7 @@ describe('the routes', () => {
       watching: () => api.watching('a', 'b', true),
       claudeSeen: () => api.claudeSeen('a'),
       claudeHandled: () => api.claudeHandled('a'),
-      claudeUnread: () => 'POST claude-unread is not in the contract',
+      claudeUnread: () => api.claudeUnread('a'),
       glance: () => api.glance('a'),
       locate: () => api.locate('a'),
       read: () => api.read('a', 'b'),

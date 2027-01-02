@@ -4,7 +4,7 @@ import { View } from 'nitro-ui-renderer'
 import { createApi } from '../../src/core/api'
 import { pair } from '../../src/core/client'
 import { createConnection } from '../../src/core/connection'
-import type { Connection, Server, StatsHistory } from '../../src/core/contract'
+import type { Connection, Server, Session, StatsHistory } from '../../src/core/contract'
 import { createPlans, type Plans } from '../../src/core/plans'
 import type { PushStatus } from '../../src/core/push'
 import { ports } from '../../src/platform/ports'
@@ -102,8 +102,10 @@ const itemsNow = (plansOpen = false) =>
 const watched = () => {
   let drawn = 0
   const copies = new WeakMap<StatsHistory, StatsHistory>()
+  const none: Session[] = []
   const seen: Connection = {
     ...connection,
+    sessions: () => none,
     history: () => {
       const real = connection.history()
       if (!real) return real

@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import { Accessible } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { List, ListDataSource, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
-import type { BatteryStats, Connection, DashState, DiskStats, Limits, LimitWindow, Link, PlanSummary, Server, Session } from '../core/contract'
+import type { BatteryStats, Connection, DashState, DiskStats, Limits, LimitWindow, Link, PlanSummary, Project, Server, Session } from '../core/contract'
 import { DEMO_SERVER } from '../core/demo'
 import { dashboardUrl, loginName } from '../core/newchat'
 import type { Plans as PlanStore } from '../core/plans'
@@ -10,15 +10,17 @@ import { accountCards, type AccountCard } from '../core/signin'
 import SHARED_CHAT from '../core/shared-chat.cjs'
 import { outlookOf, spendOf, type SpendRange } from '../core/usage'
 import { isLit } from './chatChrome'
-import { ageText, bannerOf, chatData, ChatRow, useWhileShown, type ChatData } from './Chats'
+import { ageText, bannerOf, chatData, chatName, ChatRow, useWhileShown, type ChatData } from './Chats'
 import { Banner, Group, GroupRow, SectionLabel, TITLE_INSET, useNow } from './kit'
 import { LimitCards, type AccountData, type LimitCardsData } from './LimitCards'
 import { Columns, levelTint, Meter } from './Meter'
-import { isWorking, keyed, listOrder, needsYou, signalFor } from './next'
+import { isWorking, listOrder, needsYou, signalFor, toneTint } from './next'
 import { isRunning, Notice, planData, PlanRow, planTitle, type NoticeData, type PlanData } from './Plans'
 import { openLink } from './rows/actions'
+import { Press } from './rows/parts'
 import { swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
-import { color, radius, space, stateColor, type } from './theme'
+import { Mark } from './signal'
+import { color, radius, space, type } from './theme'
 import { SpendCard, type LimitData, type SpendData } from './Usage'
 
 const BOTTOM_INSET = 150
@@ -26,6 +28,7 @@ const WORKING_SHOWN = 5
 const TILE_HEIGHT = 58
 const NUMBER = 26
 const DIM = 0.5
+const TITLE_LINE = 32
 
 const panel = { background: color.surface, borderColor: color.line, cornerRadius: radius.card }
 
@@ -85,7 +88,7 @@ const signInWords = ({ kind, waiting }: AccountCard, name: string) => {
 type Items = {
   signins: SignInData
   banner: { words: string; retry: () => void; browser?: () => void }
-  title: { counts: { words: string; tint: string }[]; lit: boolean }
+  title: { lines: KindLine[]; lit: boolean; live: boolean; open: (name: string) => void }
   tiles: { connection: Connection }
   meters: { connection: Connection }
   section: { title: string }
@@ -98,17 +101,24 @@ type Items = {
   limits: LimitCardsData
 }
 
-function titleCounts(chats: Session[]): Items['title']['counts'] {
-  const { you, fresh, open } = SHARED_CHAT.rollupOf(chats.map((session) => keyed(session.claude!)))
-  const ids = chats.map((session) => signalFor(session.claude!).id)
-  const count = (id: string) => ids.filter((one) => one === id).length
-  const machine = [[count('working'), 'working'], [count('quiet'), 'quiet'], [count('background'), 'in background']] as const
+type KindLine = { key: string; shape: 'bang' | 'check' | 'dots' | 'ask'; fill: boolean; tone: 'perm' | 'done' | 'work' | 'wait'; words: string; names: string; first: string }
+
+function titleLines(chats: Session[], projects: Project[]): KindLine[] {
+  const shown = chats.map((session) => ({ session, sig: signalFor(session.claude!) }))
+  const you = shown.filter(({ sig }) => sig.counts)
+  const fresh = shown.filter(({ sig }) => !sig.counts && sig.id === 'done')
+  const machine = ([['working', 'working'], ['quiet', 'quiet'], ['background', 'in background']] as const)
+    .map(([id, word]) => ({ word, list: shown.filter(({ sig }) => !sig.counts && sig.id === id) }))
+    .filter(({ list }) => list.length > 0)
+  const open = shown.filter(({ sig }) => !sig.counts && !sig.fill && !sig.dim && !['done', 'working', 'quiet', 'background'].includes(sig.id))
+  const line = (kind: Pick<KindLine, 'key' | 'shape' | 'fill' | 'tone'>, list: typeof shown, words: string): KindLine[] =>
+    list.length === 0 ? [] : [{ ...kind, words, names: list.map(({ session }) => chatName(session, projects).title).join(', '), first: list[0]!.session.name }]
   return [
-    { words: you ? `${you} ${you === 1 ? 'needs' : 'need'} you` : '', tint: color.amber },
-    { words: fresh ? `${fresh} new` : '', tint: stateColor.done },
-    { words: machine.filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}`).join(' · '), tint: color.cyan },
-    { words: open ? `${open} unanswered` : '', tint: color.dim },
-  ].filter(({ words }) => words)
+    ...line({ key: 'you', shape: 'bang', fill: true, tone: 'perm' }, you, `${you.length} ${you.length === 1 ? 'needs' : 'need'} you`),
+    ...line({ key: 'new', shape: 'check', fill: true, tone: 'done' }, fresh, `${fresh.length} new`),
+    ...line({ key: 'machine', shape: 'dots', fill: true, tone: 'work' }, machine.flatMap(({ list }) => list), machine.map(({ word, list }) => `${list.length} ${word}`).join(' · ')),
+    ...line({ key: 'open', shape: 'ask', fill: false, tone: 'wait' }, open, `${open.length} unanswered`),
+  ]
 }
 
 export function overviewItems({ connection, link, state, sessions, savedAt, plans, plansError, plansOpen, togglePlans, range, setRange, limitsOf, showLimitsOf, swiped, removals, now, open, glance, openPlan, openAll, signIn, grab, swipe, remove, browser }: {
@@ -143,7 +153,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   const chats = listOrder(sessions, projects)
   const waiting = chats.filter((session) => needsYou(session.claude!))
   const working = chats.filter((session) => isWorking(session) && !needsYou(session.claude!))
-  items.push({ type: 'title', key: 'title', data: { counts: titleCounts(chats), lit } })
+  items.push({ type: 'title', key: 'title', data: { lines: titleLines(chats, projects), lit, live, open } })
   if (banner) items.push({ type: 'banner', key: 'banner', data: banner })
   const order = state?.host.accounts ?? []
   const accounts = Object.entries(state?.claude.limits ?? {})
@@ -299,22 +309,29 @@ function Meters({ connection }: Items['meters']) {
   )
 }
 
-function Title({ counts, lit }: Items['title']) {
+function Title({ lines, lit, live, open }: Items['title']) {
   return (
-    <Accessible label={['Mission Control', ...counts.map(({ words }) => words)].join(', ')} role="header">
-      <View layout={{ paddingHorizontal: space.lg, gap: space.xs }}>
-        <Text {...type.title} color={color.text}>Mission Control</Text>
-        <View style={{ opacity: lit ? 1 : DIM }} layout={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-          {counts.length === 0 && <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">All quiet</Text>}
-          {counts.map(({ words, tint }) => (
-            <View key={tint} layout={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ background: tint, cornerRadius: radius.pill }} layout={{ width: 6, height: 6 }} />
-              <Text {...type.sub} color={color.muted} numberOfLines={1} iosRenderer="core-text">{words}</Text>
-            </View>
-          ))}
+    <View layout={{ paddingHorizontal: space.md, gap: space.sm }}>
+      <Accessible label="Mission Control" role="header">
+        <View layout={{ paddingHorizontal: space.xs }}>
+          <Text {...type.title} color={color.text}>Mission Control</Text>
         </View>
+      </Accessible>
+      <View style={{ opacity: lit ? 1 : DIM }}>
+        {lines.length === 0 && <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ paddingHorizontal: space.xs }}>All quiet</Text>}
+        {lines.map((line) => (
+          <Accessible key={line.key} label={`${line.words}, ${line.names}`} role="button" ripple={color.ripple} style={{ cornerRadius: radius.card }}>
+            <Press onTap={() => open(line.first)} layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: TITLE_LINE, paddingHorizontal: space.xs }}>
+              <View layout={{ width: 22, alignItems: 'center' }}>
+                <Mark sig={line} size={14} dot={4} still={!live} />
+              </View>
+              <Text {...type.sub} color={toneTint[line.tone]} numberOfLines={1} iosRenderer="core-text">{line.words}</Text>
+              <Text {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{line.names}</Text>
+            </Press>
+          </Accessible>
+        ))}
       </View>
-    </Accessible>
+    </View>
   )
 }
 

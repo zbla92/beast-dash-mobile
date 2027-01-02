@@ -1,4 +1,4 @@
-import type { ClaudeInfo, LiveTask, PendingRequest, Project,Question, ToolStep, Turn } from '../contract';
+import type { ChatLoad, ClaudeInfo, LiveTask, PendingRequest, Project,Question, ToolStep, Turn } from '../contract';
 
 export const HOME = '/home/demo';
 export const DEV_ROOT = `${HOME}/dev`;
@@ -38,6 +38,7 @@ export interface SeedChat {
   asks: string[];
   run?: SeedRun;
   quiet?: boolean;
+  load?: ChatLoad;
   claude?: Partial<ClaudeInfo>;
 }
 
@@ -167,6 +168,7 @@ export function seedChats(): SeedChat[] {
       project: 'weather-cli',
       label: 'Add a weekly forecast',
       minutesAgo: 1,
+      load: { pct: 14, top: 'vitest', n: 4, chip: true, hot: false },
       history: [['The `today` command works. It reads the city from your settings and prints one line.']],
       asks: ['Make a command that shows today\'s weather.', 'Great. Now add a `week` command with a small table.'],
       run: {

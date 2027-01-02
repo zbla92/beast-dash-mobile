@@ -12,11 +12,13 @@ const tenth = (value: number) => Math.round(value * 10) / 10;
 export function statsAt(ts: number, startedAt: number): Stats {
   const wave = (seconds: number, shift = 0) => Math.sin(ts / 1000 / seconds + shift);
   const used = Math.round((13 + wave(90) * 2) * GB);
+  const pct = tenth(24 + wave(20) * 12 + wave(7) * 6);
+  const busy = Math.round(pct * 0.6);
   return {
     ts,
     hostname: 'demo',
     cpu: {
-      pct: tenth(24 + wave(20) * 12 + wave(7) * 6),
+      pct,
       cores: CORES.map((pct, i) => Math.round(pct * (1 + wave(9, i) / 2))),
       count: CORES.length,
       model: 'Demo CPU',
@@ -31,6 +33,11 @@ export function statsAt(ts: number, startedAt: number): Stats {
     uptime: 263_000 + (ts - startedAt) / 1000,
     net: { rxRate: 125_000 * (1.2 + wave(11)), txRate: 48_000 * (1.2 + wave(13, 1)), ifaces: {} },
     hogs: [],
+    cpuBy: {
+      used: Math.round(pct),
+      chats: [{ name: 'claude-weather-cli', title: 'Add a weekly forecast', pct: busy, top: 'vitest', n: 4 }],
+      other: { pct: Math.round(pct) - busy, top: 'docker 5%' },
+    },
   };
 }
 

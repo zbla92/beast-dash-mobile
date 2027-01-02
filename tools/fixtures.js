@@ -539,6 +539,11 @@ const WRITES = {
     setClaude(b.session, { unseen: false });
     return [200, { ok: true, handledAt: Date.now() }];
   },
+  'claude-unread'(b) {
+    if (!files[b.session]) return [404, { ok: false, error: 'unknown chat' }];
+    setClaude(b.session, { unseen: true });
+    return [200, { ok: true }];
+  },
   'claude-long-dismiss'(b) {
     if (!files[b.session]) return [404, { ok: false, error: 'unknown chat' }];
     setClaude(b.session, { long: undefined });

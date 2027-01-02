@@ -344,6 +344,12 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
   const full = lit && !slow
   const scale = textScale()
   const { ref, size } = useViewSize()
+  const signalTap = useMemo(() => {
+    const recognizer = new TapGestureRecognizer()
+    recognizer.shouldBeRequiredToFailBy = () => true
+    return recognizer
+  }, [])
+  signalTap.onTap = () => onSignal?.()
   const em = type.capsuleSub.fontSize * scale
   const room = size ? Math.floor((size.width - LIVE_EMS * em) / (em * MONO_ADVANCE)) : NAME_LENGTH
   const most = Math.min(NAME_LENGTH, room)
@@ -372,12 +378,12 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
         <Avatar project={project} size={28} live={lit} />
         <View ref={ref} layout={{ flex: 1 }}>
           <Text {...type.capsule} color={color.text} numberOfLines={1} iosRenderer="core-text">{title}</Text>
-          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: type.capsuleSub.lineHeight * scale, marginLeft: -5, paddingLeft: 5, overflow: 'hidden' }}>
+          <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: type.capsuleSub.lineHeight * scale + (pill ? 2 : 0), marginLeft: -5, paddingLeft: 5, overflow: 'hidden' }}>
             {pill ? (
-              <Press onTap={onSignal} style={{ borderColor: mix(toneTint[pill.tone], color.bg, 0.55), cornerRadius: radius.pill }} layout={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, paddingHorizontal: 6, flexShrink: 0 }}>
+              <View gestureRecognizers={[signalTap]} style={{ borderColor: mix(toneTint[pill.tone], color.bg, 0.55), cornerRadius: radius.pill }} layout={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, paddingHorizontal: 6, flexShrink: 0 }}>
                 <Mark sig={pill} size={11} dot={3} still={false} />
                 <Text {...type.capsuleSub} fontWeight={weight('semibold')} color={toneTint[pill.tone]} numberOfLines={1} iosRenderer="core-text">{state}</Text>
-              </Press>
+              </View>
             ) : null}
             {rested ? (
               <>

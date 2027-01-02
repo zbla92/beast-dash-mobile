@@ -76,7 +76,7 @@ function GlanceRow({ label, text, kind }: Row) {
           <View style={{ background: color.fill, cornerRadius: radius.tag }} layout={{ width: 120, height: 10 }} />
         </View>
       ) : (
-        <Text {...(kind === 'big' ? type.body : type.sub)} color={label ? inks[kind] : color.muted} numberOfLines={6} layout={{ flex: 1 }}>{text}</Text>
+        <Text {...type.sub} fontWeight={weight(kind === 'big' ? 'semibold' : 'regular')} color={label ? inks[kind] : color.muted} numberOfLines={6} layout={{ flex: 1 }}>{text}</Text>
       )}
     </View>
   )
