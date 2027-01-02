@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010202,
+    date: '2 January 2027',
+    items: [
+      { title: 'See which chats have a plan', text: 'A ring in the list of chats shows how far the plan is. Blue is running, amber waits for your answer, green is done.' },
+    ],
+  },
+  {
     build: 27010201,
     date: '2 January 2027',
     items: [
