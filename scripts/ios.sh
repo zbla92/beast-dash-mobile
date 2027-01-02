@@ -24,7 +24,9 @@ esac
 WORKTREE="$(basename "$ROOT")"
 WORKTREE="${WORKTREE#beast-dash-mobile}"
 WORKTREE="${WORKTREE#-}"
-DIR="beast-dash-mobile-${WORKTREE:-main}"
+COPIES="beast-dash-mobile-worktrees"
+DIR="beast-dash-mobile-main"
+[ -z "$WORKTREE" ] || DIR="$COPIES/$WORKTREE"
 SIMULATOR="Beast Mobile"
 
 remote() {
@@ -37,7 +39,24 @@ simulator() {
   remote "xcrun simctl bootstatus $UDID -b"
 }
 
+drop_old_copies() {
+  local kept
+  kept="$(git -C "$ROOT" worktree list --porcelain | sed -n 's/^worktree .*\///p' | sed 's/^beast-dash-mobile$/main/; s/^beast-dash-mobile-//')"
+  [ -n "$kept" ] || return 0
+  remote "bash -s -- $COPIES $(printf '%q ' $kept)" <<'JOB'
+cd "$HOME/$1" 2>/dev/null || exit 0
+shift
+for copy in */; do
+  copy="${copy%/}"
+  [ -d "$copy" ] || continue
+  [[ " $* " == *" $copy "* ]] || rm -rf "./$copy"
+done
+JOB
+}
+
 sync() {
+  drop_old_copies
+  remote "mkdir -p $DIR"
   rsync -a --delete \
     --exclude=.git --exclude=node_modules --exclude=.nitro --exclude=xcuserdata \
     --exclude=/scripts/local.conf --exclude=/android/.gradle --exclude=/android/.kotlin \
@@ -53,7 +72,7 @@ sign() {
   remote "bash -s -- $DIR $1" <<'JOB'
 set -euo pipefail
 cd "$HOME/$1"
-LABEL="com.milanblaz.$1.sign"
+LABEL="com.milanblaz.${1//\//.}.sign"
 DOMAIN="gui/$(id -u)"
 OUT="$PWD/build/sign"
 rm -f "$OUT.log" "$OUT.exit"
@@ -159,8 +178,8 @@ JOB
   shot)
     simulator
     OUT="$(free_name "$2" png)"
-    remote "xcrun simctl io $UDID screenshot /tmp/$DIR-shot.png"
-    scp -q "$MAC:/tmp/$DIR-shot.png" "$OUT"
+    remote "xcrun simctl io $UDID screenshot /tmp/beast-dash-mobile-shot.png"
+    scp -q "$MAC:/tmp/beast-dash-mobile-shot.png" "$OUT"
     echo "$OUT"
     ;;
 esac
