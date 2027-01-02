@@ -14,6 +14,7 @@ export const RELEASES: [Release, ...Release[]] = [
       { title: 'One mark for what every chat is doing', text: 'Each chat in the list shows one mark: it needs you, failed, asks a question, is done, or works, with three moving dots. Tap the mark to see what it is doing without opening it.' },
       { title: 'The processor share of each chat', text: 'A chat whose commands use a lot of the processor says how much, next to its name.' },
       { title: 'A question stays until you answer it', text: 'Reading a question no longer hides it: its mark turns hollow. If it needs no answer, tap the mark and then No reply needed.' },
+      { title: 'Pull request cards fill in sooner', text: 'A chat with many pull request links asks for three at a time instead of two.' },
     ],
   },
   {

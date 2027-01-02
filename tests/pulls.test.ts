@@ -30,11 +30,11 @@ function setup() {
 describe('the state of a pull request', () => {
   test('is asked once, a few at a time, the last message first', async () => {
     const { pulls, asked, answer, told } = setup()
-    for (const key of ['a/b#1', 'a/b#1', 'a/b#2', 'a/b#3', 'a/b#4']) pulls.ask(key)
-    expect(asked).toEqual(['a/b/1', 'a/b/2'])
+    for (const key of ['a/b#1', 'a/b#1', 'a/b#2', 'a/b#3', 'a/b#4', 'a/b#5']) pulls.ask(key)
+    expect(asked).toEqual(['a/b/1', 'a/b/2', 'a/b/3'])
     expect(asked).toHaveLength(PULLS_AT_ONCE)
     await answer(1, good(pull(1)))
-    expect(asked).toEqual(['a/b/1', 'a/b/2', 'a/b/4'])
+    expect(asked).toEqual(['a/b/1', 'a/b/2', 'a/b/3', 'a/b/5'])
     expect([pulls.get('a/b#1')?.state, pulls.get('a/b#2'), told()]).toEqual(['open', undefined, 1])
   })
 

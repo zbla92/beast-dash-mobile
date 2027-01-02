@@ -3,7 +3,7 @@ import type { Pull } from './contract'
 import SHARED_CHAT from './shared-chat.cjs'
 
 export const PULL_FRESH_MS = 120_000
-export const PULLS_AT_ONCE = 2
+export const PULLS_AT_ONCE = 3
 
 export interface Pulls {
   get(key: string): Pull | undefined
