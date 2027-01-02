@@ -28,7 +28,6 @@ const NOTICE = /^\s*(?:<task-notification>|\[Cross-session idle notice\])/
 const PREVIEW_LENGTH = 160
 const BOTTOM_INSET = 150
 const RING = 22
-const STATUS_WIDTH = 52
 const TAG_HEIGHT = 22
 const NARROW_ROW = 340
 export const OFFLINE = 0.55
@@ -245,7 +244,7 @@ function StatusButton({ title, shape, tone, fill, duration, lit, live, glance }:
       <View
         gestureRecognizers={[tap, ...press.holds]}
         style={{ background: press.fill }}
-        layout={{ width: STATUS_WIDTH, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+        layout={{ paddingLeft: space.md, paddingRight: 14, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}
       >
         <Mark sig={{ shape, tone, fill }} size={18} dot={5} still={!live} />
         {duration ? <Text {...type.monoSm} color={lit ? color.muted : color.dim} numberOfLines={1} iosRenderer="core-text">{duration}</Text> : null}
@@ -259,6 +258,7 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
   const row = useRowFill()
   const narrow = useWindowScene().windows[0]!.screen.size.width <= NARROW_ROW
   tap.onTap = () => open()
+  const status = shape !== 'none'
   const corners = bare ? {} : cornersOf(first, last)
   const name = where.length > NAME_LENGTH ? `${where.slice(0, NAME_LENGTH - 1)}…` : where
   const second = error ? [<Text key="error" {...type.sub} color={color.red} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{error}</Text>] : [
@@ -273,7 +273,7 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
         <View
           gestureRecognizers={[tap, ...row.holds]}
           style={{ background: row.fill ?? color.surface, ...corners }}
-          layout={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
+          layout={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, paddingRight: status ? 0 : 14, overflow: 'hidden' }}
         >
           {!bare && <Outline first={first} last={last} />}
           <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }}>
@@ -292,9 +292,9 @@ export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold
               {planPct !== null && <Ring pct={planPct} size={RING} tint={lit ? planTint : color.dim} />}
             </View>
           </View>
-          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ alignSelf: 'stretch', flexDirection: 'row' }}>
+          {status && <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ alignSelf: 'stretch', flexDirection: 'row', marginLeft: -space.md }}>
             <StatusButton title={title} shape={shape} tone={tone} fill={fill} duration={duration} lit={lit} live={live} glance={glance} />
-          </View>
+          </View>}
           {!last && <View style={{ background: color.line }} layout={{ position: 'absolute', left: 62, right: 0, bottom: 0, height: 1 }} />}
         </View>
       </Accessible>

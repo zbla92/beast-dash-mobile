@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010302,
+    date: '3 January 2027',
+    items: [
+      { title: 'Chat rows use their full width', text: 'A chat at rest kept an empty box for its mark on the right. Now its name and text reach the edge, and a mark takes only the room it needs.' },
+    ],
+  },
+  {
     build: 27010301,
     date: '3 January 2027',
     items: [
