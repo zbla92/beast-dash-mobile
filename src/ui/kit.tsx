@@ -42,6 +42,8 @@ const faded = (alpha: number, of: string = color.bg) => `rgba(${channels(of).joi
 
 const cornerOf = (shape: Shape) => (shape === 'composer' ? radius.composer : android ? radius.input : shape === 'dock' ? radius.sheet : TOUCH / 2)
 
+const PRESS_SLIDE = 24
+
 function usePress(onPress: (() => void) | undefined, scales: boolean) {
   const tap = useMemo(() => new TapGestureRecognizer(), [])
   const press = useMemo(() => {
@@ -55,9 +57,38 @@ function usePress(onPress: (() => void) | undefined, scales: boolean) {
     }
     return recognizer
   }, [])
-  tap.onTap = () => onPress?.()
+  const hold = useMemo(() => {
+    const recognizer = new LongPressGestureRecognizer()
+    recognizer.minimumPressDuration = 0
+    recognizer.shouldRecognizeSimultaneouslyWith = () => true
+    return recognizer
+  }, [])
+  const start = useRef({ x: 0, y: 0, left: 0, top: 0 })
+  const tapped = useRef(false)
+  tap.onTap = () => {
+    tapped.current = true
+    onPress?.()
+  }
+  // Android drops a tap that lasts over 400 ms or slides 8 dp, and a thumb does both.
+  hold.onLongPress = ({ state }, view) => {
+    if (state === GestureRecognizerState.Changed) return
+    if (state !== GestureRecognizerState.Began) {
+      const counted = tapped.current
+      tapped.current = false
+      if (counted || state !== GestureRecognizerState.Ended) return
+    }
+    const { x, y } = hold.location(view)
+    const { x: left, y: top } = view.getFrameInWindow()
+    if (state === GestureRecognizerState.Began) {
+      start.current = { x, y, left, top }
+      return
+    }
+    const scrolled = Math.hypot(left - start.current.left, top - start.current.top) > 1
+    if (!scrolled && Math.hypot(x - start.current.x, y - start.current.y) <= PRESS_SLIDE) onPress?.()
+  }
   if (!onPress) return []
-  return scales && !android ? [tap, press] : [tap]
+  if (android) return [tap, hold]
+  return scales ? [tap, press] : [tap]
 }
 
 export function Icon({ name, size, color: tint }: { name: IconName; size: number; color: string }) {
