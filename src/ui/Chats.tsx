@@ -12,7 +12,7 @@ import { planOf, type Plans as PlanStore } from '../core/plans'
 import { isBlocked, isLit, linkWords } from './chatChrome'
 import { Avatar, Banner, SectionLabel, Tag, TITLE_INSET, useNow, useRowFill } from './kit'
 import { Ring } from './Meter'
-import { isWorking, listOrder, needsYou, stateOf } from './next'
+import { isWorking, listOrder, needOf, stateOf } from './next'
 import { openLink } from './rows/actions'
 import { accountTint, techGlyph, textScale, weight } from './rows/tokens'
 import { cornersOf, Outline, swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
@@ -63,7 +63,8 @@ export type ChatData = {
   project: Project | null
   live: boolean
   lit: boolean
-  need: boolean
+  need: string
+  needTint: string
   planPct: number | null
   planTint: string
   planWords: string
@@ -126,6 +127,7 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
   const claude = session.claude!
   const project = projects.find((p) => p.id === session.project) ?? null
   const plan = planOf(plans, session.name)
+  const need = needOf(claude)
   return {
     ...chatName(session, projects),
     ...stateOf(claude),
@@ -138,7 +140,8 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
     project,
     live,
     lit: isLit(link),
-    need: needsYou(claude),
+    need: need?.word ?? '',
+    needTint: need?.tint ?? '',
     planPct: plan?.pct ?? null,
     planTint: plan?.waiting.length ? color.amber : plan?.complete ? color.green : color.accent,
     planWords: plan ? `plan, ${plan.done} of ${plan.total} tasks done${plan.waiting.length ? ', a question waits' : ''}` : '',
@@ -193,7 +196,7 @@ export function sameItem(before: { data: object }, after: { data: object }): boo
   return Object.entries(before.data).every(([key, value]) => typeof value === 'function' || (typeof value === 'object' && value !== null) || next[key] === value)
 }
 
-export function ChatRow({ title, where, word, tint, preview, age, owner, project, live, lit, need, planPct, planTint, planWords, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
+export function ChatRow({ title, where, word, tint, preview, age, owner, project, live, lit, need, needTint, planPct, planTint, planWords, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
   const tap = useMemo(() => new TapGestureRecognizer(), [])
   const { fill, holds } = useRowFill()
   tap.onTap = () => open()
@@ -201,14 +204,14 @@ export function ChatRow({ title, where, word, tint, preview, age, owner, project
   const corners = bare ? {} : cornersOf(first, last)
   const name = where.length > NAME_LENGTH ? `${where.slice(0, NAME_LENGTH - 1)}…` : where
   const second = error ? [<Text key="error" {...type.sub} color={color.red} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{error}</Text>] : [
-    loud ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={lit ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
+    loud && need === word ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={lit ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
     name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={lit ? owner ?? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
     preview ? <Text key="preview" {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{preview}</Text> : null,
   ].filter((part) => part !== null)
   const line = type.sub.lineHeight * textScale()
   return (
     <View layout={{ paddingHorizontal: bare ? 0 : space.md }}>
-      <Accessible label={[title, word, where, planWords, age].filter(Boolean).join(', ')} role="button" ripple={color.ripple} style={corners}>
+      <Accessible label={[title, need === word ? '' : need, word, where, planWords, age].filter(Boolean).join(', ')} role="button" ripple={color.ripple} style={corners}>
         <View
           gestureRecognizers={[tap, ...holds]}
           style={{ background: fill ?? color.surface, ...corners }}
@@ -220,7 +223,7 @@ export function ChatRow({ title, where, word, tint, preview, age, owner, project
             <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: type.rowTitle.lineHeight }}>
               <Text {...type.rowTitle} color={lit ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
               {loud ? (
-                <Tag word={word} color={tint} />
+                <Tag word={need} color={needTint} />
               ) : (
                 <RichText runs={[{ text: age, code: true }]} size={type.monoSm.fontSize} lineHeight={type.monoSm.lineHeight} color={color.dim} isUserInteractionEnabled={false} />
               )}

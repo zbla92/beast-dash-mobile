@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   ANSWER_MAX, answersInstantly, answersOf, answersReady, ASK_GAP_MS, askOf, asksOf, commandOf, createAsks, piecesOf, togglePick,
 } from '../src/core/ask'
@@ -245,9 +247,39 @@ describe('what is sent', () => {
 
   it('shows what a secret is for and where it goes', () => {
     expect(asksOf(S, [], secrets)).toEqual([
-      { kind: 'secret', rid: 's:abc', at: T0, what: 'Claude needs API_KEY', sudo: false, note: 'for the shop', command: null, where: 'Saved to /p/.env, and kept so you are not asked again', all: false, others: [{ project: '/blog', name: 'blog' }] },
-      { kind: 'secret', rid: 's:def', at: T0 + 1, what: 'Claude needs your sudo password', sudo: true, note: null, command: 'apt install jq', where: 'Runs in /p', all: null, others: [] },
+      { kind: 'secret', rid: 's:abc', at: T0, what: 'Claude needs API_KEY', asks: 'value', note: 'for the shop', paths: [], command: null, where: 'Saved to /p/.env, and kept so you are not asked again', all: false, others: [{ project: '/blog', name: 'blog' }] },
+      { kind: 'secret', rid: 's:def', at: T0 + 1, what: 'Claude needs your sudo password', asks: 'password', note: null, paths: [], command: 'apt install jq', where: 'Runs in /p', all: null, others: [] },
     ])
+  })
+
+  it('asks only for a yes before files are deleted on the Mac, and sends no value', async () => {
+    const mac = { id: 'mac', kind: 'mac', session: S, command: 'rm -r build', cwd: '/p', paths: ['/p/build'], note: 'old build', at: T0 }
+    expect(asksOf(S, [], [mac])).toEqual([
+      { kind: 'secret', rid: 's:mac', at: T0, what: 'Claude wants to delete files on your Mac', asks: 'yes', note: 'old build', paths: ['/p/build'], command: 'rm -r build', where: 'Runs in /p', all: null, others: [] },
+    ])
+    const p = phone()
+    p.asks.set(S, asksOf(S, [], [mac]))
+    p.answers.push(OK)
+    p.clock.now += ASK_GAP_MS
+    expect(await p.asks.answer(S, 's:mac', 'allow')).toEqual({ ok: true })
+    expect(p.writes).toEqual([{ path: 'secret/mac/answer', body: {} }])
+  })
+
+  it('knows what every kind of card in the contract asks for', () => {
+    const { shapes } = JSON.parse(readFileSync(join(import.meta.dir, '../fixtures/app-contract.json'), 'utf8'))
+    const kinds: string[] = shapes.SecretCard.kind.split('|').map((kind: string) => kind.slice(1, -1))
+    expect(kinds).toContain('mac')
+    for (const kind of kinds) expect(asksOf(S, [], [{ id: kind, kind, session: S, at: T0 }])[0]).toMatchObject({ asks: expect.any(String) })
+  })
+
+  it('never allows a card of a kind it does not know', async () => {
+    const p = phone()
+    p.asks.set(S, asksOf(S, [], [{ id: 'new', kind: 'later', session: S, at: T0 }]))
+    p.clock.now += ASK_GAP_MS
+    expect(await p.asks.answer(S, 's:new', 'allow', undefined, 'typed')).toMatchObject({ ok: false, error: 'Open it in the browser' })
+    expect(p.writes).toEqual([])
+    p.answers.push(OK)
+    expect(await p.asks.answer(S, 's:new', 'deny')).toEqual({ ok: true })
   })
 
   it('takes the value of another project, or keeps one for all projects', async () => {

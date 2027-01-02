@@ -38,10 +38,12 @@ const looks: Record<PendingAsk['kind'], { title: string; tint: string; icon: Ico
   problem: { title: 'Problem', tint: color.red, icon: 'alert' },
 }
 
+const lookOf = (ask: PendingAsk) => (ask.kind === 'secret' && (ask.asks === 'yes' || !ask.asks) ? { ...looks.secret, icon: 'alert' as const } : looks[ask.kind])
+
 const warned = new Set<string>()
 
 function Header({ ask }: { ask: PendingAsk }) {
-  const { tint, icon } = looks[ask.kind]
+  const { tint, icon } = lookOf(ask)
   const title = ask.kind === 'secret' ? ask.what : looks[ask.kind].title
   const times = ask.kind === 'problem' && ask.count > 1 ? `${ask.count} times` : null
   const [age, setAge] = useState(() => ageText(ask.at, Date.now()))
@@ -95,7 +97,7 @@ function Command({ text }: { text: string }) {
           </ScrollView>
         ) : pieces}
       </View>
-      {long ? <Text {...type.sub} color={color.dim}>{`${lines} lines, ${text.length} characters. Scroll to read all of it.`}</Text> : null}
+      {long ? <Text {...type.sub} color={color.dim}>{`${lines} ${lines === 1 ? 'line' : 'lines'},${text.length} characters. Scroll to read all of it.`}</Text> : null}
     </View>
   )
 }
@@ -143,6 +145,32 @@ function Permission({ ask, draft, change, reply, off, refuseOff, phase }: CardPr
   )
 }
 
+function Consent({ ask, reply, off, phase, openInBrowser }: CardProps & { ask: SecretAsk; openInBrowser: () => void }) {
+  const paths = useMemo(() => (ask.paths.length ? <Command text={ask.paths.join('\n')} /> : null), [ask.paths])
+  const command = useMemo(() => (ask.command ? <Command text={ask.command} /> : null), [ask.command])
+  return (
+    <>
+      {ask.note ? <Text {...type.callout} color={color.text}>{ask.note}</Text> : null}
+      {paths}
+      {command && paths ? <Text {...type.sub} color={color.dim}>The whole command:</Text> : null}
+      {command}
+      {ask.where ? <Text {...type.sub} color={color.dim}>{ask.where}</Text> : null}
+      <Buttons phase={phase}>
+        <View layout={{ flex: 1 }}>
+          {ask.asks === 'yes' ? (
+            <PillButton title="Allow" kind="danger" busy={phase === 'allow' && SENDING} disabled={off} onPress={() => reply('allow')} />
+          ) : (
+            <PillButton title="Open in browser" kind="secondary" onPress={openInBrowser} />
+          )}
+        </View>
+        <View layout={{ flex: 1 }}>
+          <PillButton title="Decline" kind="secondary" busy={phase === 'deny' && SENDING} disabled={off} onPress={() => reply('deny')} />
+        </View>
+      </Buttons>
+    </>
+  )
+}
+
 function Secret({ ask, reply, off, phase }: CardProps & { ask: SecretAsk }) {
   const input = useRef<TextInputRef>(null)
   const [value, setValue] = useState('')
@@ -170,14 +198,14 @@ function Secret({ ask, reply, off, phase }: CardProps & { ask: SecretAsk }) {
       ))}
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View layout={{ flex: 1 }}>
-          <Field ref={input} masked={!shown} placeholder={ask.sudo ? 'sudo password' : 'Value'} disabled={phase !== 'open'} onTextChanged={setValue} />
+          <Field ref={input} masked={!shown} placeholder={ask.asks === 'password' ? 'sudo password' : 'Value'} disabled={phase !== 'open'} onTextChanged={setValue} />
         </View>
         <PillButton title={shown ? 'Hide' : 'Show'} kind="ghost" size={44} onPress={() => setShown(!shown)} />
       </View>
       {ask.all === null ? null : <Option label="Use in all my projects" chosen={all} off={off} onPick={() => setAll(!all)} />}
       <Buttons phase={phase}>
         <View layout={{ flex: 1 }}>
-          <PillButton title={ask.sudo ? 'Send' : 'Save'} kind="primary" busy={phase === 'allow' && !used && SENDING} disabled={off || !value} onPress={() => save()} />
+          <PillButton title={ask.asks === 'password' ? 'Send' : 'Save'} kind="primary" busy={phase === 'allow' && !used && SENDING} disabled={off || !value} onPress={() => save()} />
         </View>
         <View layout={{ flex: 1 }}>
           <PillButton title="Decline" kind="secondary" busy={phase === 'deny' && SENDING} disabled={off} onPress={() => reply('deny')} />
@@ -363,7 +391,8 @@ function Card({ data: { ask, enabled, refusable }, asks, actions }: { data: AskR
         {ask.kind === 'permission' ? <Permission ask={ask} {...card} /> : null}
         {ask.kind === 'plan' ? <Plan ask={ask} actions={actions} {...card} /> : null}
         {ask.kind === 'question' ? <Questions ask={ask} {...card} /> : null}
-        {ask.kind === 'secret' ? <Secret ask={ask} {...card} /> : null}
+        {ask.kind === 'secret' && (ask.asks === 'value' || ask.asks === 'password') ? <Secret ask={ask} {...card} /> : null}
+        {ask.kind === 'secret' && (ask.asks === 'yes' || !ask.asks) ? <Consent ask={ask} openInBrowser={asks.openInBrowser} {...card} /> : null}
         {answerable ? null : (
           <>
             <Text {...type.body} color={color.text}>{ask.what}</Text>

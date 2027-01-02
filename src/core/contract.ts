@@ -231,8 +231,9 @@ export interface SecretSource {
 
 export interface SecretAsk extends AskBase {
   kind: 'secret';
-  sudo: boolean;
+  asks: 'value' | 'password' | 'yes' | null;
   note: string | null;
+  paths: string[];
   command: string | null;
   where: string | null;
   all: boolean | null;
@@ -452,6 +453,7 @@ export interface SecretCard {
   note?: string | null;
   command?: string | null;
   cwd?: string | null;
+  paths?: string[] | null;
   keep?: boolean;
   all?: boolean;
   others?: SecretSource[];
@@ -586,6 +588,7 @@ export interface ChatStatus {
   commands?: number;
   servers?: number;
   queued?: number;
+  needs?: boolean;
 }
 
 export interface ClaudeInfo {

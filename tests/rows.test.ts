@@ -178,7 +178,7 @@ describe('rowsOf', () => {
     const s = state({
       turns: [user('q')],
       live: { id: 'L6', startedAt: 100_000, steps: [say('x')] },
-      asks: [{ kind: 'secret', rid: 'r1', at: 1, what: 'a key', sudo: false, note: null, command: null, where: null, all: null, others: [] }],
+      asks: [{ kind: 'secret', rid: 'r1', at: 1, what: 'a key', asks: 'value', note: null, paths: [], command: null, where: null, all: null, others: [] }],
       outbox: [item, { ...item, id: 'o2', mode: 'queue' }],
       queued: [{ id: 'm1', text: 'later', at: 2, from: 'schedule' }],
       link: 'stale',

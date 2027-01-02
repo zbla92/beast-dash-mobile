@@ -127,7 +127,7 @@ export function overviewItems({ connection, link, state, sessions, savedAt, plan
   const banner = bannerOf(link, connection.retry, browser)
   const chats = listOrder(sessions, projects)
   const waiting = chats.filter((session) => needsYou(session.claude!))
-  const working = chats.filter(isWorking)
+  const working = chats.filter((session) => isWorking(session) && !needsYou(session.claude!))
   const done = chats.filter((session) => stateOf(session.claude!).tint === stateColor.done)
   items.push({ type: 'title', key: 'title', data: { waiting: waiting.length, working: working.length, done: done.length, lit } })
   if (banner) items.push({ type: 'banner', key: 'banner', data: banner })

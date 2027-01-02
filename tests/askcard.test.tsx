@@ -446,6 +446,27 @@ test('a problem says how many times it happened, above one', () => {
   expect(p.says('1 times')).toBe(false)
 })
 
+test('deleting files on the Mac is only allowed or declined', async () => {
+  const p = phone()
+  const cards = asksOf(S, [], [{ id: 'mac', kind: 'mac', session: S, command: 'rm -r build', cwd: '/p', paths: ['/p/build'], note: 'old build', at: Date.now() }])
+  p.core.set(S, cards)
+  p.draw(cards[0]!)
+  expect(p.buttons()).toEqual(['Allow', 'Decline'])
+  expect(p.lines()).toEqual(expect.arrayContaining(['/p/build', 'rm -r build']))
+  await gap()
+  p.tap('Allow')
+  await wait()
+  expect(p.writes).toEqual([{}])
+})
+
+test('a card this app does not know can be declined or opened in the browser', () => {
+  const p = phone()
+  const cards = asksOf(S, [], [{ id: 'new', kind: 'later', session: S, at: Date.now() }])
+  p.core.set(S, cards)
+  p.draw(cards[0]!)
+  expect(p.buttons()).toEqual(['Open in browser', 'Decline'])
+})
+
 test('a secret can come from another project and be kept for all of them', async () => {
   const p = phone()
   const cards = asksOf(S, [], [{ id: 'abc', kind: 'secret', session: S, name: 'API_KEY', file: '/p/.env', keep: true, all: false, others: [{ project: '/shop', name: 'shop' }], at: Date.now() }])

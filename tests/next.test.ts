@@ -46,6 +46,11 @@ describe('nextWaiting', () => {
     expect(nextWaiting(others, projects)).toEqual({ count: 0, name: null })
   })
 
+  test('a chat that works waits for you when a card of it is open', () => {
+    const busy: Session = { name: 'mac', project: 'h', claude: { state: 'working', status: { key: 'working', needs: true } } }
+    expect(nextWaiting([busy, chat('other', 'h', 'working')], projects)).toEqual({ count: 1, name: 'mac' })
+  })
+
   test('the only waiting chat has no next one', () => {
     expect(nextWaiting([chat('only', 'h', 'permission')], projects, 'only')).toEqual({ count: 0, name: null })
   })

@@ -195,7 +195,7 @@
     },
     "health": {}, "crashes": [],
     "secrets": [
-      { "id": "secret-1", "kind": "secret", "session": "claude-northwind-app-2", "name": "MAPS_DEMO_KEY", "file": "/home/demo/dev/northwind/northwind-app/demo.settings", "note": "The new map library needs a key", "command": null, "cwd": null, "keep": false, "at": "@-3m", "expiresAt": "@+3h" }
+      { "id": "secret-1", "kind": "secret", "session": "claude-northwind-app-2", "name": "MAPS_DEMO_KEY", "file": "/home/demo/dev/northwind/northwind-app/demo.settings", "note": "The new map library needs a key", "command": null, "cwd": null, "paths": null, "keep": false, "at": "@-3m", "expiresAt": "@+3h" }
     ],
     "problems": [
       { "id": "problem-1", "kind": "problem", "session": "claude-tide-table", "text": "Two stations have no readings for March", "cwd": "/home/demo/dev/tide-table", "at": "@-1d", "seen": false }

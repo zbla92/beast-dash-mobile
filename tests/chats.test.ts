@@ -95,7 +95,15 @@ describe('chat list items', () => {
   })
 
   test('only a chat with a permission or a question needs you', () => {
-    expect(['ask', 'idle', 'done'].map((key) => rowOf(build(), key).need)).toEqual([true, false, false])
+    expect(['ask', 'idle', 'done'].map((key) => rowOf(build(), key).need)).toEqual(['Allow', '', ''])
+  })
+
+  test('a chat that works while a card waits keeps Working and says it needs you', () => {
+    const at = (needs: boolean) => build({ sessions: [chat('one', 'w', { state: 'working', status: { key: 'working', needs } })] })
+    const row = (needs: boolean) => at(needs).find((item) => item.key === 'one')!
+    expect(rowOf(at(true), 'one')).toMatchObject({ word: 'Working', need: 'Needs you', working: true })
+    expect(rowOf(at(false), 'one')).toMatchObject({ word: 'Working', need: '' })
+    expect(sameItem(row(false), row(true))).toBe(false)
   })
 
   test('a list that is not live says so on every row and counts the age from the save', () => {

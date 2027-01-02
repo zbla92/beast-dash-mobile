@@ -10,6 +10,7 @@ import type {
   Ports,
   ProblemCard,
   Question,
+  SecretAsk,
   SecretCard,
 } from './contract';
 import type { Write } from './outbox';
@@ -119,8 +120,17 @@ export function askOf(request: PendingRequest, agent = 'Claude'): PendingAsk {
   };
 }
 
+const SECRET_ASKS: Record<string, SecretAsk['asks']> = { secret: 'value', sudo: 'password', mac: 'yes' };
+
+const secretTitle = (card: SecretCard) =>
+  ({
+    secret: `Claude needs ${card.name || 'a secret'}`,
+    sudo: 'Claude needs your sudo password',
+    mac: 'Claude wants to delete files on your Mac',
+  })[card.kind] ?? 'Claude asks for something this app does not know yet';
+
 function whereOf(card: SecretCard): string | null {
-  if (card.kind === 'sudo') return card.cwd ? `Runs in ${card.cwd}` : null;
+  if (card.kind !== 'secret') return card.cwd ? `Runs in ${card.cwd}` : null;
   if (!card.file) return null;
   return `Saved to ${card.file}${card.keep ? ', and kept so you are not asked again' : ''}`;
 }
@@ -138,15 +148,16 @@ export function asksOf(
       .filter(card => card.session === session)
       .map((card): PendingAsk => ({
         kind: 'secret',
-        sudo: card.kind === 'sudo',
+        asks: SECRET_ASKS[card.kind] ?? null,
         note: card.note || null,
+        paths: (card.paths ?? []).map(SHARED_CHAT.visibleText),
         command: card.command ? commandOf('Bash', { command: card.command }) : null,
         where: whereOf(card),
         all: card.kind === 'secret' && card.keep && card.others ? !!card.all : null,
         others: card.others ?? [],
         rid: `s:${card.id}`,
         at: card.at,
-        what: card.kind === 'sudo' ? 'Claude needs your sudo password' : `Claude needs ${card.name || 'a secret'}`,
+        what: secretTitle(card),
       })),
     ...problems
       .filter(card => card.session === session && !card.seen)
@@ -178,7 +189,10 @@ export const answersReady = (questions: Question[], answers: Answers) =>
 
 function problemWith(ask: PendingAsk, decision: Decision, answers: Answers | undefined, message: string): string | null {
   if (ask.kind === 'problem') return 'Open it in the browser';
-  if (ask.kind === 'secret') return decision === 'allow' && !message ? 'Type a value first' : null;
+  if (ask.kind === 'secret') {
+    if (decision === 'deny' || ask.asks === 'yes') return null;
+    return ask.asks ? (message ? null : 'Type a value first') : 'Open it in the browser';
+  }
   if (message.length > ANSWER_MAX) return `The message is too long (${ANSWER_MAX} characters max)`;
   if (ask.kind !== 'question' && decision === 'allow' && ask.waits) return ask.waits;
   if (ask.kind !== 'question' || decision === 'deny') return null;
@@ -236,7 +250,7 @@ export function createAsks({ ports, write, link, onUnpaired }: AsksOptions): Ask
 
       card.phase = 'answering';
       changed(session);
-      const outcome = ask.kind === 'secret' ? await write(`secret/${rid.slice(2)}/${decision === 'allow' ? 'answer' : 'decline'}`, decision === 'allow' ? { ...(use ? { use } : { value: note }), ...(scope === 'all' ? { all: true } : {}) } : {}) : await write('hl-answer', {
+      const outcome = ask.kind === 'secret' ? await write(`secret/${rid.slice(2)}/${decision === 'allow' ? 'answer' : 'decline'}`, decision === 'allow' && ask.asks !== 'yes' ? { ...(use ? { use } : { value: note }), ...(scope === 'all' ? { all: true } : {}) } : {}) : await write('hl-answer', {
         session,
         rid,
         decision,

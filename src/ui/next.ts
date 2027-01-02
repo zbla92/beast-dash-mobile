@@ -73,10 +73,13 @@ export function listOrder(sessions: Session[], projects: Project[]): Session[] {
     .flatMap(([, groups]) => [...groups.values()].flat())
 }
 
-export function needsYou(claude: ClaudeInfo): boolean {
-  const { tint } = stateOf(claude)
-  return tint === stateColor.permission || tint === stateColor.needsYou
+export function needOf(claude: ClaudeInfo): { word: string; tint: string } | null {
+  const state = stateOf(claude)
+  if (state.tint === stateColor.permission || state.tint === stateColor.needsYou) return state
+  return claude.status?.needs ? { word: 'Needs you', tint: stateColor.permission } : null
 }
+
+export const needsYou = (claude: ClaudeInfo) => needOf(claude) !== null
 
 export const isWorking = (session: Session) => {
   const { tint } = stateOf(session.claude!)

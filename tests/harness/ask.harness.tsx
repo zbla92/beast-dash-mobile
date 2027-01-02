@@ -47,6 +47,7 @@ const cards = asksOf(
   [
     { id: '1', kind: 'sudo', session: S, command: 'apt install jq', cwd: '/home/me/shop', at: AT + 5 },
     { id: '2', kind: 'secret', session: S, name: 'MAIL_PASSWORD', file: '/home/me/shop/.env', note: 'Test mailbox for the order emails', keep: true, all: false, others: [{ project: '/home/me/blog', name: 'blog' }], at: AT + 5 },
+    { id: 'mac', kind: 'mac', session: S, command: 'rm -r build', cwd: '/home/me/shop', paths: ['/home/me/shop/build'], note: 'The old build', at: AT + 5 },
   ],
   [{ id: '1', kind: 'login', session: S, text: 'Log in again', at: AT + 6 }],
 )
@@ -104,6 +105,7 @@ describe('Ask', () => {
   for (const [rid, says, allow] of [
     ['net', ['Claude wants to use the network', 'Connect to registry.example.com over https', 'To install the packages'], 'Allow'],
     ['gone', ['Claude wants to delete a file', 'Delete /home/me/shop/old.ts'], 'Allow'],
+    ['s:mac', ['Claude wants to delete files on your Mac', '/home/me/shop/build', 'The old build', 'Runs in /home/me/shop'], 'Allow'],
     ['bare', ['Claude did not write a plan. It starts without one if you approve.'], 'Approve and start'],
   ] as const) {
     it(`says in words what the card ${rid} allows`, async () => {
