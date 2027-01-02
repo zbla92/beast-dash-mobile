@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Accessible, Spinner } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
-import { List, ListDataSource, TapGestureRecognizer, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { List, ListDataSource, TapGestureRecognizer, Text, useSafeAreaInsets, useWindowScene, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { commandOf } from '../core/ask'
 import type { ClaudeInfo, Connection, Link, PendingRequest, PlanSummary, Project, Server, Session } from '../core/contract'
 import { DEMO_SERVER } from '../core/demo'
@@ -9,12 +9,14 @@ import { dashboardUrl, killChat } from '../core/newchat'
 import { iconOf } from '../core/icons'
 import type { Write } from '../core/outbox'
 import { planOf, type Plans as PlanStore } from '../core/plans'
+import SHARED_CHAT from '../core/shared-chat.cjs'
 import { isBlocked, isLit, linkWords } from './chatChrome'
 import { Avatar, Banner, SectionLabel, Tag, TITLE_INSET, useNow, useRowFill } from './kit'
 import { Ring } from './Meter'
-import { isWorking, listOrder, needOf, stateOf } from './next'
+import { isWorking, listOrder, signalFor, toneTint, type Signal } from './next'
 import { openLink } from './rows/actions'
 import { accountTint, techGlyph, textScale, weight } from './rows/tokens'
+import { CpuChip, Mark } from './signal'
 import { cornersOf, Outline, swipeData, SwipeRow, useSwipes, withLeaving, type Removals, type SwipeActions, type SwipeData } from './Swipe'
 import { color, radius, space, type } from './theme'
 
@@ -26,6 +28,12 @@ const NOTICE = /^\s*(?:<task-notification>|\[Cross-session idle notice\])/
 const PREVIEW_LENGTH = 160
 const BOTTOM_INSET = 150
 const RING = 22
+const STATUS_WIDTH = 52
+const TAG_HEIGHT = 22
+const NARROW_ROW = 340
+export const OFFLINE = 0.55
+const FADED = 0.5
+const AWAKE = ['you', 'failed', 'limit']
 
 const nameOf = (session: Session) => session.name
 
@@ -54,6 +62,17 @@ export type ChatData = {
   where: string
   word: string
   tint: string
+  tone: Signal['tone']
+  shape: Signal['shape']
+  fill: boolean
+  tag: boolean
+  bold: boolean
+  faded: boolean
+  duration: string
+  chip: string
+  chipShort: string
+  chipHot: boolean
+  spoken: string
   preview: string
   age: string
   glyph: string
@@ -63,14 +82,13 @@ export type ChatData = {
   project: Project | null
   live: boolean
   lit: boolean
-  need: string
-  needTint: string
   planPct: number | null
   planTint: string
   planWords: string
   first: boolean
   last: boolean
   open: () => void
+  glance: () => void
 }
 type Items = {
   banner: { words: string; retry: () => void; browser?: () => void }
@@ -109,17 +127,18 @@ const askedText = (prompt: string) => {
   return text && `You: ${text}`
 }
 
-const previewOf = (claude: ClaudeInfo) =>
-  ((claude.ask && askText(claude.ask)) || claude.limitText || askedText(claude.lastPrompt ?? '') || plainText(claude.lastMessage ?? ''))
+const previewOf = (claude: ClaudeInfo, { id, detail }: Signal) =>
+  ((id === 'you' && claude.ask && askText(claude.ask)) || (id === 'working' || id === 'quiet' ? (NOTICE.test(detail) ? '' : promptText(detail)) : plainText(detail)))
     .slice(0, PREVIEW_LENGTH)
     .replace(/\s+/g, ' ')
 
-export function chatData(session: Session, projects: Project[], { link, plans, savedAt, now, open, first, last }: {
+export function chatData(session: Session, projects: Project[], { link, plans, savedAt, now, open, glance, first, last }: {
   link: Link
   plans: PlanSummary[] | null
   savedAt: number | null
   now: number
   open: (name: string) => void
+  glance: (name: string) => void
   first: boolean
   last: boolean
 }): ChatData {
@@ -127,12 +146,27 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
   const claude = session.claude!
   const project = projects.find((p) => p.id === session.project) ?? null
   const plan = planOf(plans, session.name)
-  const need = needOf(claude)
+  const sig = signalFor(claude)
+  const at = live ? now : savedAt ?? now
+  const name = chatName(session, projects)
+  const planWords = plan ? `plan, ${plan.done} of ${plan.total} tasks done${plan.waiting.length ? ', a question waits' : ''}` : ''
   return {
-    ...chatName(session, projects),
-    ...stateOf(claude),
-    preview: previewOf(claude),
-    age: ageText(claude.status?.since ?? claude.since, live ? now : savedAt ?? now),
+    ...name,
+    word: sig.long,
+    tint: toneTint[sig.tone],
+    tone: sig.tone,
+    shape: sig.shape,
+    fill: sig.fill,
+    tag: sig.tag,
+    bold: sig.bold,
+    faded: sig.dim && !AWAKE.includes(sig.id),
+    duration: sig.going && sig.since ? SHARED_CHAT.spanText(at - sig.since) : '',
+    chip: SHARED_CHAT.loadText(session.load),
+    chipShort: SHARED_CHAT.loadText(session.load, true),
+    chipHot: !!session.load?.hot,
+    spoken: [name.title, SHARED_CHAT.signalTitle(sig, at, session.load), name.where, planWords].filter(Boolean).join(', '),
+    preview: previewOf(claude, sig),
+    age: sig.going ? '' : ageText(sig.since, at),
     glyph: techGlyph(project),
     org: project?.org ?? '',
     icon: iconOf(project) ?? '',
@@ -140,18 +174,17 @@ export function chatData(session: Session, projects: Project[], { link, plans, s
     project,
     live,
     lit: isLit(link),
-    need: need?.word ?? '',
-    needTint: need?.tint ?? '',
     planPct: plan?.pct ?? null,
     planTint: plan?.waiting.length ? color.amber : plan?.complete ? color.green : color.accent,
-    planWords: plan ? `plan, ${plan.done} of ${plan.total} tasks done${plan.waiting.length ? ', a question waits' : ''}` : '',
+    planWords,
     first,
     last,
     open: () => open(session.name),
+    glance: () => glance(session.name),
   }
 }
 
-export function chatItems({ sessions, projects, plans, loaded, link, savedAt, now, swiped, removals, open, grab, swipe, remove, retry, browser }: {
+export function chatItems({ sessions, projects, plans, loaded, link, savedAt, now, swiped, removals, open, glance, grab, swipe, remove, retry, browser }: {
   sessions: Session[]
   projects: Project[]
   plans: PlanSummary[] | null
@@ -162,12 +195,13 @@ export function chatItems({ sessions, projects, plans, loaded, link, savedAt, no
   swiped: string | null
   removals: Removals<Session>
   open: (name: string) => void
+  glance: (name: string) => void
   retry: () => void
   browser?: () => void
 } & SwipeActions): ListItem<Items>[] {
   const chats = listOrder(withLeaving(sessions, removals, nameOf), projects).map((session) => ({ session, org: projects.find((p) => p.id === session.project)?.org ?? '' }))
   const items: ListItem<Items>[] = []
-  const banner = bannerOf(link, retry, browser)
+  const banner = bannerOf(link, retry, browser, savedAt)
   items.push({ type: 'title', key: 'title', data: {} })
   if (banner) items.push({ type: 'banner', key: 'banner', data: banner })
   if (chats.length === 0) items.push({ type: 'empty', key: 'empty', data: { loaded } })
@@ -178,7 +212,7 @@ export function chatItems({ sessions, projects, plans, loaded, link, savedAt, no
       type: 'chat',
       key: session.name,
       data: {
-        ...chatData(session, projects, { link, plans, savedAt, now, open, first, last: chats[i + 1]?.org !== org }),
+        ...chatData(session, projects, { link, plans, savedAt, now, open, glance, first, last: chats[i + 1]?.org !== org }),
         working: isWorking(session),
         ...swipeData(session.name, { swiped, removals, leaving: !sessions.includes(session), grab, swipe, remove }),
       },
@@ -187,7 +221,8 @@ export function chatItems({ sessions, projects, plans, loaded, link, savedAt, no
   return items
 }
 
-export function bannerOf(link: Link, retry: () => void, browser?: () => void): { words: string; retry: () => void; browser?: () => void } | null {
+export function bannerOf(link: Link, retry: () => void, browser?: () => void, savedAt?: number | null): { words: string; retry: () => void; browser?: () => void } | null {
+  if (link === 'offline' && savedAt) return { words: `Offline · showing ${new Date(savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, retry }
   return isBlocked(link) ? { words: linkWords[link], retry, browser: link === 'unpaired' ? undefined : browser } : null
 }
 
@@ -196,46 +231,66 @@ export function sameItem(before: { data: object }, after: { data: object }): boo
   return Object.entries(before.data).every(([key, value]) => typeof value === 'function' || (typeof value === 'object' && value !== null) || next[key] === value)
 }
 
-export function ChatRow({ title, where, word, tint, preview, age, owner, project, live, lit, need, needTint, planPct, planTint, planWords, first, last, error, bare, open }: ChatData & { error?: string; bare?: boolean }) {
+function StatusButton({ title, shape, tone, fill, duration, lit, live, glance }: Pick<ChatData, 'title' | 'shape' | 'tone' | 'fill' | 'duration' | 'lit' | 'live' | 'glance'>) {
   const tap = useMemo(() => new TapGestureRecognizer(), [])
-  const { fill, holds } = useRowFill()
+  const press = useRowFill()
+  tap.onTap = () => glance()
+  return (
+    <Accessible label={`Status of ${title}`} role="button" ripple={color.ripple}>
+      <View
+        gestureRecognizers={[tap, ...press.holds]}
+        style={{ background: press.fill }}
+        layout={{ width: STATUS_WIDTH, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+      >
+        <Mark sig={{ shape, tone, fill }} size={18} dot={5} still={!live} />
+        {duration ? <Text {...type.monoSm} color={lit ? color.muted : color.dim} numberOfLines={1} iosRenderer="core-text">{duration}</Text> : null}
+      </View>
+    </Accessible>
+  )
+}
+
+export function ChatRow({ title, where, word, tint, tone, shape, fill, tag, bold, faded, duration, chip, chipShort, chipHot, spoken, preview, age, owner, project, live, lit, planPct, planTint, first, last, error, bare, open, glance }: ChatData & { error?: string; bare?: boolean }) {
+  const tap = useMemo(() => new TapGestureRecognizer(), [])
+  const row = useRowFill()
+  const narrow = useWindowScene().windows[0]!.screen.size.width <= NARROW_ROW
   tap.onTap = () => open()
-  const loud = lit && need
   const corners = bare ? {} : cornersOf(first, last)
   const name = where.length > NAME_LENGTH ? `${where.slice(0, NAME_LENGTH - 1)}…` : where
   const second = error ? [<Text key="error" {...type.sub} color={color.red} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{error}</Text>] : [
-    loud && need === word ? null : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={lit ? tint : color.dim} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
+    !word ? null : tag ? <Tag key="word" word={word} color={tint} /> : <Text key="word" {...type.sub} fontWeight={weight('semibold')} color={tint} numberOfLines={1} iosRenderer="core-text">{word}</Text>,
     name ? <RichText key="where" runs={[{ text: name, code: true }]} size={type.monoSm.fontSize} lineHeight={type.sub.lineHeight} color={lit ? owner ?? color.muted : color.dim} isUserInteractionEnabled={false} /> : null,
     preview ? <Text key="preview" {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text" layout={{ flexGrow: 1, flexShrink: 1 }}>{preview}</Text> : null,
   ].filter((part) => part !== null)
   const line = type.sub.lineHeight * textScale()
   return (
     <View layout={{ paddingHorizontal: bare ? 0 : space.md }}>
-      <Accessible label={[title, need === word ? '' : need, word, where, planWords, age].filter(Boolean).join(', ')} role="button" ripple={color.ripple} style={corners}>
+      <Accessible label={spoken} role="button" ripple={color.ripple} style={corners}>
         <View
-          gestureRecognizers={[tap, ...holds]}
-          style={{ background: fill ?? color.surface, ...corners }}
-          layout={{ minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
+          gestureRecognizers={[tap, ...row.holds]}
+          style={{ background: row.fill ?? color.surface, ...corners }}
+          layout={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 14, overflow: 'hidden' }}
         >
           {!bare && <Outline first={first} last={last} />}
-          <Avatar project={project} size={36} state={{ word, tint }} live={lit} still={!live} />
-          <View layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingRight: 14, paddingVertical: space.sm }}>
-            <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: type.rowTitle.lineHeight }}>
-              <Text {...type.rowTitle} color={lit ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
-              {loud ? (
-                <Tag word={need} color={needTint} />
-              ) : (
-                <RichText runs={[{ text: age, code: true }]} size={type.monoSm.fontSize} lineHeight={type.monoSm.lineHeight} color={color.dim} isUserInteractionEnabled={false} />
-              )}
+          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }}>
+            <Avatar project={project} size={36} live={lit} />
+          </View>
+          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3, paddingVertical: space.sm }}>
+            <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: type.body.lineHeight }}>
+              <Text {...type.body} fontWeight={weight(bold ? 'bold' : 'regular')} color={lit ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{title}</Text>
+              {chip ? <CpuChip text={narrow ? chipShort : chip} hot={chipHot} /> : null}
+              {age ? <RichText runs={[{ text: age, code: true }]} size={type.monoSm.fontSize} lineHeight={type.monoSm.lineHeight} color={color.dim} isUserInteractionEnabled={false} /> : null}
             </View>
             <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, height: planPct === null ? line : Math.max(line, RING), overflow: 'hidden' }}>
-                {second.flatMap((part, i) => (i ? [<Text key={`dot${i}`} {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">·</Text>, part] : [part]))}
+              <View layout={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, height: Math.max(line, tag ? TAG_HEIGHT : 0, planPct === null ? 0 : RING), overflow: 'hidden' }}>
+                {second.flatMap((part, i) => (i > (word && !error ? 1 : 0) ? [<Text key={`dot${i}`} {...type.sub} color={color.dim} numberOfLines={1} iosRenderer="core-text">·</Text>, part] : [part]))}
               </View>
               {planPct !== null && <Ring pct={planPct} size={RING} tint={lit ? planTint : color.dim} />}
             </View>
-            {!last && <View style={{ background: color.line }} layout={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 }} />}
           </View>
+          <View style={{ opacity: lit ? (faded ? FADED : 1) : OFFLINE }} layout={{ alignSelf: 'stretch', flexDirection: 'row' }}>
+            <StatusButton title={title} shape={shape} tone={tone} fill={fill} duration={duration} lit={lit} live={live} glance={glance} />
+          </View>
+          {!last && <View style={{ background: color.line }} layout={{ position: 'absolute', left: 62, right: 0, bottom: 0, height: 1 }} />}
         </View>
       </Accessible>
     </View>
@@ -284,7 +339,7 @@ export function useWhileShown<T>(shown: boolean, subscribe: (fn: () => void) => 
   return useSyncExternalStore(gated, read)
 }
 
-export function Chats({ shown, connection, plans, server, write, onOpen }: { shown: boolean; connection: Connection; plans: PlanStore; server: Server; write: Write; onOpen: (name: string) => void }) {
+export function Chats({ shown, connection, plans, server, write, onOpen, onGlance }: { shown: boolean; connection: Connection; plans: PlanStore; server: Server; write: Write; onOpen: (name: string) => void; onGlance: (name: string) => void }) {
   const safe = useSafeAreaInsets()
   const projects = useWhileShown(shown, connection.subscribe, () => connection.state()?.projects)
   const loaded = useWhileShown(shown, connection.subscribe, () => connection.state() !== null)
@@ -307,6 +362,7 @@ export function Chats({ shown, connection, plans, server, write, onOpen }: { sho
         savedAt,
         now,
         ...swipes,
+        glance: onGlance,
         retry: connection.retry,
         browser: server.url === DEMO_SERVER.url ? undefined : () => openLink(dashboardUrl(server)),
       }),

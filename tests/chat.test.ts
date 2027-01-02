@@ -86,7 +86,6 @@ function world({ saved = null as TranscriptPage | null, real = false, from = und
       transcript: (_, options) => call('transcript', [options], () => ok(options?.ver && options.ver === server.page.ver ? { same: true } : server.page)),
       past: (_, from) => call('past', [from], () => server.past(from)),
       watching: (...args) => call('watching', args, () => ok({ ok: true })),
-      claudeSeen: (...args) => call('seen', args, () => ok({ ok: true })),
     },
     connection: {
       link: () => link,
@@ -699,7 +698,7 @@ test('a side chat ignores a saved page of an earlier chat with the same name', (
 });
 
 describe('the rest of the state', () => {
-  test('watching goes out every 10 s and claude-seen once', async () => {
+  test('watching goes out every 10 s and nothing is marked seen', async () => {
     const w = await opened();
     w.calls.length = 0;
     await w.advance(WATCH_EVERY * 3);

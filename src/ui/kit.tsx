@@ -1,5 +1,5 @@
 import { Children, createContext, isValidElement, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
-import { Accessible, BDChrome, Spinner } from 'app-bdchrome'
+import { Accessible, BDChrome } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { Platform } from 'nitro-ui-core'
 import { isLiquidGlassSupported, LiquidGlassContainerView, LiquidGlassView } from 'nitro-ui-glass'
@@ -10,13 +10,16 @@ import {
 import type { Image as Picture } from 'nitro-ui-renderer/hybrids'
 import mark from '../assets/mark.png'
 import type { Ctx, Link, Project } from '../core/contract'
+import SHARED_CHAT from '../core/shared-chat.cjs'
 import { ctxLevel, ctxMark, ctxPct, fmtTok } from '../core/context'
 import { iconOf, NO_ICONS, type Icons } from '../core/icons'
 import { isBlocked, isLit, linkWords } from './chatChrome'
 import { icons, type IconName } from './icons'
 import { ContextLine } from './Meter'
+import { toneTint, type Signal } from './next'
 import { Press } from './rows/parts'
-import { color, MONO_ADVANCE, motion, orgColor, radius, space, stateColor, techGlyph, textScale, TOUCH, type, weight } from './rows/tokens'
+import { color, MONO_ADVANCE, motion, orgColor, radius, space, techGlyph, textScale, TOUCH, type, weight } from './rows/tokens'
+import { Glyph, Mark } from './signal'
 
 type Shape = 'circle' | 'capsule' | 'composer' | 'dock'
 type Layout = ViewProps['layout']
@@ -224,7 +227,7 @@ const avatarSizes = { 36: { corner: 10, glyph: 13 }, 32: { corner: 9, glyph: 12 
 
 export const IconsContext = createContext<Icons<Picture>>(NO_ICONS)
 
-export function Avatar({ project, size, state, live, still = false }: { project: Project | null | undefined; size: 36 | 32 | 28; state?: { word: string; tint: string }; live: boolean; still?: boolean }) {
+export function Avatar({ project, size, live }: { project: Project | null | undefined; size: 36 | 32 | 28; live: boolean }) {
   const store = useContext(IconsContext)
   const url = iconOf(project) ?? undefined
   const image = useSyncExternalStore(store.subscribe, () => store.get(url))
@@ -240,17 +243,6 @@ export function Avatar({ project, size, state, live, still = false }: { project:
           <Text fontSize={glyph / textScale()} fontWeight={weight('bold')} color={tint} numberOfLines={1} iosRenderer="core-text">{techGlyph(project)}</Text>
         )}
       </View>
-      {state && (
-        <View style={{ background: color.surface, cornerRadius: radius.pill }} layout={{ position: 'absolute', right: -5, bottom: -5, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-          {live && state.tint === stateColor.working ? (
-            <Accessible label="Working" role="image">
-              <Spinner color={color.cyan} size={14} lineWidth={2} animating={!still} />
-            </Accessible>
-          ) : (
-            <View style={{ background: live ? state.tint : color.dim, cornerRadius: radius.pill }} layout={{ width: 12, height: 12 }} />
-          )}
-        </View>
-      )}
     </View>
   )
 }
@@ -345,7 +337,7 @@ const METER_FIXED = 45
 const SANS_ADVANCE = 0.5
 const LEVELS = { ok: color.muted, warn: color.amber, hot: color.red }
 
-export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, slow = false, removed = false, onPress }: { title: string; project: Project | null | undefined; runs?: string | null; ctx?: Ctx | null; link: Link; savedAt: number | null; slow?: boolean; removed?: boolean; onPress?: () => void }) {
+export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, slow = false, removed = false, signal, onSignal, onPress }: { title: string; project: Project | null | undefined; runs?: string | null; ctx?: Ctx | null; link: Link; savedAt: number | null; slow?: boolean; removed?: boolean; signal?: Signal | null; onSignal?: () => void; onPress?: () => void }) {
   const { words, spoken, saved, blocked, dot } = removed ? { words: 'Removed', spoken: 'Removed', saved: '', blocked: false, dot: color.dim } : linkLook(link, savedAt)
   const live = link === 'live' && !removed
   const lit = isLit(link) && !removed
@@ -362,10 +354,18 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
   const context = used && `context ${pct === null ? fmtTok(used.used) : `${pct}%`}`
   const count = used ? fmtTok(used.used) : ''
   const line = full && runs ? runs.replace(/medium$/, 'med') : isUpdating(link) && !removed ? waitWords(link, saved, slow) : words
-  const counted = !size || METER_FIXED + (line.length + count.length) * em * SANS_ADVANCE <= size.width
+  const shown = full ? signal : null
+  const pill = shown && shown.id !== 'rest' ? shown : null
+  const now = useNow(shown?.going && shown.since && Date.now() - shown.since < 60_000 ? 1000 : 15_000, Boolean(shown?.since), shown?.since)
+  const span = shown?.since ? SHARED_CHAT.spanText(now - shown.since) : ''
+  const ago = span && `${span.split(' ')[0]} ago`
+  const resets = pill?.id === 'limit' ? /\d{1,2}:\d{2}/.exec(pill.detail)?.[0] : undefined
+  const state = pill ? (resets ? `${pill.word} resets ${resets}` : [pill.long, pill.going ? span : ago].filter(Boolean).join(' ')) : ''
+  const rested = shown?.id === 'rest' ? ago : ''
+  const counted = !size || METER_FIXED + (line.length + count.length + (state || rested).length) * em * SANS_ADVANCE <= size.width
   const meter = used && <ContextLine pct={pct ?? 0} mark={ctxMark(used)} tint={level} width={counted ? 24 : 14} />
   const merged = live && !counted ? meter : null
-  const label = [onPress ? 'Menu' : null, title, project?.name, runs, context, spoken].filter(Boolean).join(', ')
+  const label = [onPress ? 'Menu' : null, title, state || rested, project?.name, runs, context, spoken].filter(Boolean).join(', ')
   return (
     <Accessible label={label} role={onPress ? 'button' : 'text'} ripple={onPress ? color.ripple : undefined} style={{ cornerRadius: cornerOf('capsule') }} layout={{ flex: 1 }}>
       <Float shape="capsule" onPress={onPress} layout={{ gap: 10, paddingLeft: space.sm, paddingRight: space.md }}>
@@ -373,14 +373,27 @@ export function TitleCapsule({ title, project, runs = null, ctx, link, savedAt, 
         <View ref={ref} layout={{ flex: 1 }}>
           <Text {...type.capsule} color={color.text} numberOfLines={1} iosRenderer="core-text">{title}</Text>
           <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: type.capsuleSub.lineHeight * scale, marginLeft: -5, paddingLeft: 5, overflow: 'hidden' }}>
-            {full && name && !runs ? (
+            {pill ? (
+              <Press onTap={onSignal} style={{ borderColor: mix(toneTint[pill.tone], color.bg, 0.55), cornerRadius: radius.pill }} layout={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, paddingHorizontal: 6, flexShrink: 0 }}>
+                <Mark sig={pill} size={11} dot={3} still={false} />
+                <Text {...type.capsuleSub} fontWeight={weight('semibold')} color={toneTint[pill.tone]} numberOfLines={1} iosRenderer="core-text">{state}</Text>
+              </Press>
+            ) : null}
+            {rested ? (
+              <>
+                <Text {...type.capsuleSub} color={color.dim} numberOfLines={1} iosRenderer="core-text">{rested}</Text>
+                <Text {...type.capsuleSub} color={color.muted} numberOfLines={1} iosRenderer="core-text">·</Text>
+              </>
+            ) : null}
+            {full && name && !runs && !pill ? (
               <>
                 <RichText runs={[{ text: name, code: true }]} size={type.capsuleSub.fontSize} lineHeight={type.capsuleSub.lineHeight} color={color.muted} isUserInteractionEnabled={false} />
                 <Text {...type.capsuleSub} color={color.muted} numberOfLines={1} iosRenderer="core-text">·</Text>
               </>
             ) : null}
-            {merged ?? <LinkDot link={link} tint={dot} size={6} />}
-            <Text {...type.capsuleSub} color={blocked ? color.red : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{line}</Text>
+            {pill ? null : merged ?? <LinkDot link={link} tint={dot} size={6} />}
+            <Text {...type.capsuleSub} color={blocked ? color.red : color.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{pill ? (runs ? line : '') : line}</Text>
+            {pill && !counted && meter}
             {used && counted && (
               <>
                 {meter}
@@ -423,10 +436,8 @@ export function NextCapsule({ count, word, onPress }: { count: number; word?: st
   return (
     <Accessible label={`Next waiting chat, ${count}`} role="button" ripple={color.ripple} style={{ cornerRadius: cornerOf('capsule') }}>
       <Float shape="capsule" onPress={onPress} layout={{ gap: 6, paddingLeft: 11, paddingRight: space.sm }}>
-        <View style={{ background: color.amber, cornerRadius: radius.tag }} layout={{ minWidth: 22, minHeight: 22, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
-          <Text fontSize={13} fontWeight={weight('bold')} color={color.onAmber} numberOfLines={1} iosRenderer="core-text">{String(count)}</Text>
-        </View>
-        {word ? <Text {...type.callout} fontWeight={weight('semibold')} color={color.text} numberOfLines={1} iosRenderer="core-text">{word}</Text> : null}
+        <Glyph shape="bang" fill tint={color.orange} size={18} />
+        <Text {...type.callout} fontWeight={weight('semibold')} color={color.text} numberOfLines={1} iosRenderer="core-text">{word ? `${count} ${word}` : String(count)}</Text>
         <Icon name="chevron-right" size={14} color={color.text} />
       </Float>
     </Accessible>

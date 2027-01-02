@@ -9,6 +9,8 @@ mock.module('nitro-ui-glass', () => ({ isLiquidGlassSupported: false, LiquidGlas
 mock.module('nitro-links', () => ({ Linking: null }))
 mock.module('nitro-ui-renderer', () => ({
   AnimationCurve: {},
+  Application: null,
+  useWindowScene: null,
   GestureRecognizerState: {},
   Image: null,
   List: null,
@@ -49,8 +51,8 @@ const sessions = [
   chat('done', 'h', { state: 'needs-you', lastMessage: 'All done.' }),
 ]
 
-const build = (over: { sessions?: Session[]; plans?: PlanSummary[]; link?: Link; savedAt?: number | null; loaded?: boolean; swiped?: string; removals?: ReadonlyMap<string, Removal<Session>> } = {}) =>
-  chatItems({ sessions, projects, plans: null, loaded: true, link: 'live', savedAt: null, now: NOW, swiped: null, removals: new Map(), open: () => {}, grab: () => {}, swipe: () => {}, remove: () => {}, retry: () => {}, browser: () => {}, ...over })
+const build = (over: { sessions?: Session[]; plans?: PlanSummary[]; link?: Link; savedAt?: number | null; loaded?: boolean; swiped?: string; removals?: ReadonlyMap<string, Removal<Session>>; now?: number } = {}) =>
+  chatItems({ sessions, projects, plans: null, loaded: true, link: 'live', savedAt: null, now: NOW, swiped: null, removals: new Map(), open: () => {}, glance: () => {}, grab: () => {}, swipe: () => {}, remove: () => {}, retry: () => {}, browser: () => {}, ...over })
 
 const rowOf = (items: ReturnType<typeof build>, key: string) => {
   const found = items.find((item) => item.type === 'chat' && item.key === key)
@@ -66,24 +68,24 @@ describe('chat list items', () => {
   })
 
   test('a saved list keeps its colours and only an offline one loses them', () => {
-    const lit = (link: Link) => rowOf(build({ link, savedAt: NOW - 30_000 }), 'ask')
+    const lit = (link: Link) => rowOf(build({ link, savedAt: NOW - 30_000 }), 'done')
     expect(lit('stale')).toMatchObject({ live: false, lit: true, age: '30s' })
     expect(lit('offline')).toMatchObject({ live: false, lit: false })
   })
 
-  test('the preview is the ask, else your last prompt, else the last message, on one line', () => {
+  test('the preview is the ask, else the prompt of a working chat, else the last message, on one line', () => {
     expect(rowOf(build(), 'ask').preview).toBe('Bash: npm test npm run lint')
-    expect(rowOf(build(), 'idle').preview).toBe('You: Tone it down')
+    expect(rowOf(build({ sessions: [chat('idle', 'w', { state: 'working', lastPrompt: 'Tone it down' })] }), 'idle').preview).toBe('Tone it down')
     expect(rowOf(build(), 'done').preview).toBe('All done.')
-    expect(rowOf(build(), 'loose').preview).toBe('')
+    expect(rowOf(build(), 'loose').preview).toBe('New chat')
   })
 
   test('a command or pasted text in the last prompt shows without its tags', () => {
-    const preview = (lastPrompt: string) => rowOf(build({ sessions: [chat('one', 'w', { lastPrompt })] }), 'one').preview
-    expect(preview('<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>')).toBe('You: /clear')
-    expect(preview('<command-message>model</command-message>\n<command-name>/model</command-name>\n<command-args>opus</command-args>')).toBe('You: /model opus')
-    expect(preview('Look at <pasted_content id="1">this log</pasted_content>')).toBe('You: Look at this log')
-    expect(preview('Look at this <pasted_content id="1')).toBe('You: Look at this')
+    const preview = (lastPrompt: string) => rowOf(build({ sessions: [chat('one', 'w', { state: 'working', lastPrompt })] }), 'one').preview
+    expect(preview('<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>')).toBe('/clear')
+    expect(preview('<command-message>model</command-message>\n<command-name>/model</command-name>\n<command-args>opus</command-args>')).toBe('/model opus')
+    expect(preview('Look at <pasted_content id="1">this log</pasted_content>')).toBe('Look at this log')
+    expect(preview('Look at this <pasted_content id="1')).toBe('Look at this')
   })
 
   test('a notice from a background task is not your prompt: the last message shows, without its Markdown', () => {
@@ -94,21 +96,35 @@ describe('chat list items', () => {
     expect(preview({ lastPrompt })).toBe('')
   })
 
-  test('only a chat with a permission or a question needs you', () => {
-    expect(['ask', 'idle', 'done'].map((key) => rowOf(build(), key).need)).toEqual(['Allow', '', ''])
+  test('only a chat that waits for you has a filled tag', () => {
+    expect(['ask', 'idle', 'done'].map((key) => [rowOf(build(), key).word, rowOf(build(), key).tag])).toEqual([['Allow', true], ['', false], ['Done', false]])
   })
 
-  test('a chat that works while a card waits keeps Working and says it needs you', () => {
+  test('a chat that works while a card waits says it needs you', () => {
     const at = (needs: boolean) => build({ sessions: [chat('one', 'w', { state: 'working', status: { key: 'working', needs } })] })
     const row = (needs: boolean) => at(needs).find((item) => item.key === 'one')!
-    expect(rowOf(at(true), 'one')).toMatchObject({ word: 'Working', need: 'Needs you', working: true })
-    expect(rowOf(at(false), 'one')).toMatchObject({ word: 'Working', need: '' })
+    expect(rowOf(at(true), 'one')).toMatchObject({ word: 'Needs you', tag: true, shape: 'bang' })
+    expect(rowOf(at(false), 'one')).toMatchObject({ word: 'Working', tag: false, shape: 'dots' })
     expect(sameItem(row(false), row(true))).toBe(false)
   })
 
   test('a list that is not live says so on every row and counts the age from the save', () => {
     expect(rowOf(build({ link: 'offline', savedAt: NOW }), 'ask').live).toBe(false)
     expect(rowOf(build({ link: 'offline', savedAt: NOW - 30_000 }), 'idle').age).toBe('30s')
+  })
+
+  test('an offline list freezes the durations at the saved time and says so in a bar', () => {
+    const busy = [chat('one', 'w', { state: 'working', since: NOW - 300_000 })]
+    const at = (now: number) => build({ sessions: busy, link: 'offline', savedAt: NOW - 60_000, now })
+    expect(rowOf(at(NOW), 'one').duration).toBe('4m')
+    expect(rowOf(at(NOW + 600_000), 'one').duration).toBe('4m')
+    const banner = at(NOW).find((item) => item.type === 'banner')
+    expect(banner?.type === 'banner' && banner.data.words).toStartWith('Offline · showing ')
+  })
+
+  test('a server without the new fields still gives the words of each state', () => {
+    const words = (claude: Partial<ClaudeInfo>) => rowOf(build({ sessions: [chat('one', 'w', claude)] }), 'one').word
+    expect((['permission', 'working', 'needs-you', 'error', 'limit', 'idle'] as const).map((state) => words({ state }))).toEqual(['Allow', 'Working', 'Done', 'Failed', 'Limit', ''])
   })
 
   test('a change in one chat changes only its row', () => {

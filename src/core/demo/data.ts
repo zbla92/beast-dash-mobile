@@ -1,4 +1,4 @@
-import type { LiveTask, PendingRequest, Project,Question, ToolStep, Turn } from '../contract';
+import type { ClaudeInfo, LiveTask, PendingRequest, Project,Question, ToolStep, Turn } from '../contract';
 
 export const HOME = '/home/demo';
 export const DEV_ROOT = `${HOME}/dev`;
@@ -37,6 +37,8 @@ export interface SeedChat {
   history: Beat[][];
   asks: string[];
   run?: SeedRun;
+  quiet?: boolean;
+  claude?: Partial<ClaudeInfo>;
 }
 
 export function demoProjects(): Project[] {
@@ -251,6 +253,52 @@ export function seedChats(): SeedChat[] {
           'I made the link color lighter in dark mode. The contrast is now 7.4 to 1, which is easy to read.',
         ],
       ],
+    },
+    {
+      name: 'claude-recipe-import',
+      project: 'recipe-box',
+      label: 'Import old recipes',
+      minutesAgo: 22,
+      asks: ['Import the recipes from the old export.'],
+      history: [['I started the import and read the first file.']],
+      claude: { state: 'error', unseen: true, needsYou: true, lastMessage: 'API error: overloaded. The turn stopped after 3 tries.' },
+    },
+    {
+      name: 'claude-weather-docs',
+      project: 'weather-cli',
+      label: 'Write the install page',
+      minutesAgo: 35,
+      asks: ['Write a page that explains how to install it.'],
+      history: [['I wrote the first half of the page.']],
+      claude: { state: 'limit', limitText: 'Usage limit reached. Resets at 15:00.' },
+    },
+    {
+      name: 'claude-todo-search',
+      project: 'todo-api',
+      label: 'Rebuild the search index',
+      minutesAgo: 9,
+      asks: ['Rebuild the search index.'],
+      history: [['The new index is built and the search reads from it. The old one still takes 2 GB.']],
+      claude: { state: 'needs-you', unseen: true, needsYou: true, lastMessage: 'The new index is built.', status: { key: 'done', since: null, agents: 0, commands: 0, asks: 'Should I also delete the old index?' } },
+    },
+    {
+      name: 'claude-photo-export',
+      project: 'photo-sorter',
+      label: 'Export the albums',
+      minutesAgo: 14,
+      history: [],
+      asks: ['Export every album to its own folder.'],
+      quiet: true,
+      run: { before: [read('photo-sorter', 'sort.py', 24)], then: [] },
+    },
+    {
+      name: 'claude-blog-build',
+      project: 'blog-theme',
+      label: 'Watch the theme build',
+      minutesAgo: 40,
+      asks: ['Rebuild the theme whenever a style changes.'],
+      history: [['The watcher is running. It rebuilds the theme after each change.']],
+      claude: { lastMessage: 'The watcher is running.', status: { key: 'command', since: null, agents: 0, commands: 1 } },
     },
   ];
 }

@@ -88,7 +88,7 @@ export interface StreamOptions {
 
 export type OpenStream = (options: StreamOptions) => Follower;
 
-export type ChatApi = Pick<Api, 'transcript' | 'past' | 'watching' | 'claudeSeen'>;
+export type ChatApi = Pick<Api, 'transcript' | 'past' | 'watching'>;
 
 export type ChatConnection = Pick<Connection, 'link' | 'sessions' | 'state' | 'subscribe' | 'retry'>;
 
@@ -209,7 +209,6 @@ export function createChat(name: string, parts: ChatParts): Chat {
   let older: 'loading' | 'failed' | null = null;
 
   let opened = false;
-  let seen = false;
   let streaming = false;
   let reading = false;
   let readAgain = false;
@@ -538,11 +537,6 @@ export function createChat(name: string, parts: ChatParts): Chat {
     cancelWatch = ports.after(WATCH_EVERY, watch);
     if (isBlocked()) return;
     void api.watching(viewer, name, true);
-    if (seen) return;
-    seen = true;
-    void api.claudeSeen(name).then(reply => {
-      if (!reply.ok) seen = false;
-    });
   }
 
   function leave(): void {
@@ -602,7 +596,6 @@ export function createChat(name: string, parts: ChatParts): Chat {
     open() {
       if (opened) return;
       opened = true;
-      seen = false;
       awaySince = ports.phase.current() === 'background' ? ports.now() : null;
       stops = [
         connection.subscribe(onConnection),

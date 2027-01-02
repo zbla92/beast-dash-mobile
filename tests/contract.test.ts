@@ -163,6 +163,8 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
   good(await api.planRestore(good(await api.planArchive(plans[0]!.id)).id));
   good(await api.watching('phone-1', idle, true));
   good(await api.claudeSeen(idle));
+  good(await api.claudeHandled(idle));
+  good(await api.glance(idle));
   await api.clientLog({ ua: 'Beast Dash app', msg: 'Error: a', where: 'Chats' });
   expect(await call(`paste-image?ext=jpg&session=${idle}`, new ArrayBuffer(12))).toBe(200);
   expect(await call('transcribe')).toBe(found);
@@ -214,8 +216,7 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
 }
 
 const SERVER: Server = { url: 'https://server.example', token: 'a', deviceId: 'b', name: 'c' };
-const TO_COME = ['POST claude-handled', 'GET glance/:session'];
-const NOT_CALLED = ['GET pair', 'GET state', ...TO_COME];
+const NOT_CALLED = ['GET pair', 'GET state'];
 const settle = () => new Promise(next => setTimeout(next, 0));
 
 async function tapThrough(ports: Pick<Ports, 'http' | 'after'>, write: Write) {
@@ -347,6 +348,9 @@ describe('the routes', () => {
       planRestore: () => api.planRestore('a/b'),
       watching: () => api.watching('a', 'b', true),
       claudeSeen: () => api.claudeSeen('a'),
+      claudeHandled: () => api.claudeHandled('a'),
+      claudeUnread: () => 'POST claude-unread is not in the contract',
+      glance: () => api.glance('a'),
       locate: () => api.locate('a'),
       read: () => api.read('a', 'b'),
       tree: () => api.tree('a', 'b'),
@@ -400,7 +404,7 @@ describe('the fixture server', () => {
     await fetch(`${url}/_expire?session=claude-northwind-app-2`);
     const { stop, done } = await walk(ports, { url, token: TOKEN }, 'claude-northwind-app-2');
     await fetch(`${url}/_gone`);
-    const wanted = Object.entries(routes).filter(([route]) => !TO_COME.includes(route)).flatMap(([route, { reply, events = {} }]) => (reply === 'bytes' ? [] : reply ? [route] : Object.keys(events).filter(name => name !== 'ping').map(name => `${route} ${name}`)));
+    const wanted = Object.entries(routes).flatMap(([route, { reply, events = {} }]) => (reply === 'bytes' ? [] : reply ? [route] : Object.keys(events).filter(name => name !== 'ping').map(name => `${route} ${name}`)));
     for (let i = 0; i < 100 && wanted.some(name => !answered.has(name)); i++) await new Promise(next => setTimeout(next, 40));
     stop();
     await done;

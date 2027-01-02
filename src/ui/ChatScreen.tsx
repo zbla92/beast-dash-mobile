@@ -25,7 +25,7 @@ import { FindBar, useFind } from './Find'
 import { Chip, Composer, Measured } from './Composer'
 import { KeyboardInset } from './KeyboardInset'
 import { Appear, Banner, DemoMark, Icon, IconButton, NextCapsule, PillButton, TitleCapsule, TOP_INSET, TopItems } from './kit'
-import { nextWaiting } from './next'
+import { nextWaiting, signalFor } from './next'
 import { useOpening } from './opening'
 import { PlanRunLine } from './PlanRun'
 import { rowRenderers, type RowActions } from './rows'
@@ -313,7 +313,7 @@ export type ChatSignIn = {
 
 const NO_FINDS = createFinds()
 
-export function ChatScreen({ name, ports, server, connection, plans, chat, api, outbox, asks, attachments, dictation, media, copy, onTitle, onBack, onMenu, onNext, onQuestions, onLeaveDemo, side, signIn, finds = NO_FINDS, onBackTo }: {
+export function ChatScreen({ name, ports, server, connection, plans, chat, api, outbox, asks, attachments, dictation, media, copy, onTitle, onBack, onMenu, onGlance, onNext, onQuestions, onLeaveDemo, side, signIn, finds = NO_FINDS, onBackTo }: {
   name: string
   ports: Ports
   server: Server
@@ -330,6 +330,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   onTitle: (title: string) => void
   onBack: () => void
   onMenu: () => void
+  onGlance: () => void
   onNext: (name: string) => void
   onQuestions: (id: string) => void
   onLeaveDemo?: () => void
@@ -363,6 +364,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
       codex: !!session && isCodex(dash, session),
       current: session ? chatName(session, projects).title : null,
       next: nextWaiting(sessions, projects, name),
+      signal: session?.claude ? signalFor(session.claude) : null,
       project: projects.find((one) => one.id === session?.project),
       runs: runsOn(session),
       ctx: session?.claude?.ctx,
@@ -446,6 +448,11 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
             savedAt={state.savedAt}
             slow={slow || state.slow}
             removed={removed}
+            signal={dash.signal}
+            onSignal={() => {
+              Keyboard.dismiss()
+              onGlance()
+            }}
             onPress={removed ? undefined : () => {
               Keyboard.dismiss()
               onMenu()

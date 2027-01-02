@@ -3,6 +3,7 @@ import type {
   CodexModel,
   FileContent,
   FileLocation,
+  Glance,
   HttpRequest,
   HttpResponse,
   NewChatReply,
@@ -55,6 +56,9 @@ export interface Api {
   planRestore(id: string): Promise<Reply<{ ok: boolean; id: string }>>;
   watching(id: string, session: string | null, active: boolean): Promise<Reply<WriteReply>>;
   claudeSeen(session: string): Promise<Reply<{ ok: boolean; seenAt?: number }>>;
+  claudeHandled(session: string): Promise<Reply<{ ok: boolean; handledAt?: number }>>;
+  claudeUnread(session: string): Promise<Reply<WriteReply>>;
+  glance(session: string): Promise<Reply<Glance>>;
   locate(path: string): Promise<Reply<FileLocation>>;
   read(id: string, path: string): Promise<Reply<FileContent>>;
   tree(id: string, path: string): Promise<Reply<Tree>>;
@@ -138,6 +142,9 @@ export function createApi(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Ser
     planRestore: id => post('plan-restore', { id }),
     watching: (id, session, active) => post('watching', { id, session, active }),
     claudeSeen: session => post('claude-seen', { session }),
+    claudeHandled: session => post('claude-handled', { session }),
+    claudeUnread: session => post('claude-unread', { session }),
+    glance: session => get(`glance/${encodeURIComponent(session)}`),
     locate: path => get('locate-file', { p: path }),
     read: (id, path) => get(`read/${encodeURIComponent(id)}`, { path }, READ_MS),
     tree: (id, path) => get(`tree/${encodeURIComponent(id)}`, { path }),

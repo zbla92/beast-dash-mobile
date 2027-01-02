@@ -39,7 +39,7 @@ mock.module('app-bdchrome', () => ({
 }))
 mock.module('nitro-ui-renderer/hybrids', () => ({ ImageFactory: {}, ImageLoader: class {} }))
 mock.module('nitro-ui-renderer', () => ({
-  AnimationCurve: {}, processColor: () => 0, GestureRecognizerState: { Began: 'began' }, Keyboard: { dismiss }, ListDataSource: class { items: unknown[] = []; replaceData(items: unknown[]) { this.items = items } },
+  AnimationCurve: {}, Application: { state: 'active', addOnStateChangedListener: () => ({ remove: () => {} }) }, useWindowScene: () => ({ windows: [{ screen: { size: { width: 390 } } }] }), processColor: () => 0, GestureRecognizerState: { Began: 'began' }, Keyboard: { dismiss }, ListDataSource: class { items: unknown[] = []; replaceData(items: unknown[]) { this.items = items } },
   Image: 'Image', List: 'List', ScrollView: 'ScrollView', ScrollViewContent: 'ScrollViewContent', Text: 'Text', TextInput: 'TextInput', View: 'View',
   LongPressGestureRecognizer: Hold, TapGestureRecognizer: Tap,
   useKeyboardInset: () => 0, useSafeAreaInsets: () => ({ top: 59, right: 0, bottom: 34, left: 0 }), useViewSize: () => ({ ref: () => {}, size: { width: capsuleWidth, height: 60 } }),
@@ -50,6 +50,7 @@ const { ChatScreen } = await import('../src/ui/ChatScreen')
 const { ChatMenu } = await import('../src/ui/ChatMenu')
 const { default: SHARED_CHAT } = await import('../src/core/shared-chat.cjs')
 const { Composer } = await import('../src/ui/Composer')
+const { Glance } = await import('../src/ui/Glance')
 const { TitleCapsule } = await import('../src/ui/kit')
 const { BlockView } = await import('../src/ui/rows/Blocks')
 const { End } = await import('../src/ui/rows/End')
@@ -70,7 +71,7 @@ const drop = (parent: Node, child: Node) => {
 }
 const nothing = () => {}
 const frame = { x: 0, y: 0, width: 390, height: 700 }
-const animated = { getFrameInWindow: () => ({ ...frame }), animate: () => ({ startAnimation: nothing }), animateSpring: () => ({ startAnimation: nothing }), setScale: nothing }
+const animated = { getFrameInWindow: () => ({ ...frame }), animate: () => ({ startAnimation: nothing }), animateSpring: () => ({ startAnimation: nothing }), setScale: nothing, setTranslation: nothing }
 const reconciler = createReconciler({
   supportsMutation: true, supportsMicrotasks: true, isPrimaryRenderer: true, noTimeout: -1, NotPendingTransition: null, HostTransitionContext: { $$typeof: Symbol.for('react.context'), _currentValue: null, _currentValue2: null },
   createInstance: (type: string, props: Node['props']): Node => ({ type, props, children: [] }),
@@ -181,7 +182,7 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
     dictation: { subscribe, onDelivered: (fn: () => void) => { spoken = fn; return nothing }, state: () => quiet, interrupt: async () => {}, start: async () => {}, stop: async () => {} },
     finds, onBackTo: (next: (() => void) | undefined) => { back = next },
     signIn: { signIns: { subscribe, of: () => ({ sending: [] }), sendAgain: calls.sendAgain, dismiss: calls.dismiss }, open: calls.signIn },
-    onTitle: nothing, onBack: calls.back, onMenu: calls.menu, onNext: calls.next, onQuestions: calls.questions, plans, onLeaveDemo: demo ? calls.leave : undefined,
+    onTitle: nothing, onBack: calls.back, onMenu: calls.menu, onGlance: () => {}, onNext: calls.next, onQuestions: calls.questions, plans, onLeaveDemo: demo ? calls.leave : undefined,
   } as unknown as ComponentProps<typeof ChatScreen>
 
   const { show, nodes, flush, named, gestures, says, tap } = mount(<ChatScreen {...props} />)
@@ -948,5 +949,45 @@ describe('work rows', () => {
     expect(sweeps(inChat(tools(false)))).toHaveLength(1)
     expect(sweeps(inChat(tools(true)))).toEqual([])
     expect(sweeps(inChat(tools(false), { connected: false }))).toEqual([])
+  })
+})
+
+describe('the glance sheet', () => {
+  test('asks while the chat works, stops when it does not, and marks nothing seen', async () => {
+    const asked: string[] = []
+    const listeners = new Set<() => void>()
+    let sessions = [{ name: S, claude: { state: 'working', since: Date.now() - 60_000 } }]
+    const subscribe = (fn: () => void) => {
+      listeners.add(fn)
+      return () => void listeners.delete(fn)
+    }
+    const connection = { subscribe, sessions: () => sessions, state: () => null, link: () => 'live', savedAt: () => null } as unknown as ComponentProps<typeof Glance>['connection']
+    const calls = {
+      glance: async (name: string) => {
+        asked.push(name)
+        return { ok: true, status: 200, data: { now: 'Running the tests', nowAt: null, steps: [], turnAt: null, agents: [], commands: [], servers: [] } }
+      },
+    } as unknown as ReturnType<ComponentProps<typeof Glance>['api']>
+    const api = () => calls
+    jest.useFakeTimers()
+    try {
+      const view = mount(<Glance name={S} connection={connection} api={api} header onOpen={() => {}} onClose={() => {}} />)
+      await Promise.resolve()
+      await Promise.resolve()
+      view.flush()
+      expect(view.says('Running the tests')).toBe(true)
+      jest.advanceTimersByTime(SHARED_CHAT.GLANCE_POLL_MS)
+      expect(asked).toHaveLength(2)
+      await Promise.resolve()
+      await Promise.resolve()
+      sessions = [{ name: S, claude: { state: 'idle', since: Date.now() } }]
+      for (const fn of listeners) fn()
+      view.flush()
+      jest.advanceTimersByTime(SHARED_CHAT.GLANCE_POLL_MS * 3)
+      expect(asked).toHaveLength(2)
+      expect(view.says('Running the tests')).toBe(false)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })

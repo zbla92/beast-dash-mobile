@@ -4,7 +4,9 @@ import type { ClaudeState, OutboxItem, Project, Session } from '../src/core/cont
 mock.module('nitro-ui-core', () => ({ Platform: { OS: 'ios' } }))
 mock.module('app-bdchrome', () => ({ BDChrome: { osVersion: () => 26, fontScale: () => 1 } }))
 
-const { nextWaiting, unfinished } = await import('../src/ui/next')
+const { isWorking, needOf, nextWaiting, signalFor, stateOf, unfinished } = await import('../src/ui/next')
+const { default: SHARED_CHAT } = await import('../src/core/shared-chat.cjs')
+const { default: rows } = await import('./signals-state.json')
 
 const projects: Project[] = [
   { id: 'w', name: 'workshop-app', path: '/w', org: 'Workshop' },
@@ -41,7 +43,7 @@ describe('nextWaiting', () => {
   })
 
   test('the other states do not wait for you', () => {
-    const states: ClaudeState[] = ['working', 'background', 'needs-you', 'error', 'limit', 'idle', 'ended', 'unknown']
+    const states: ClaudeState[] = ['working', 'background', 'needs-you', 'limit', 'idle', 'ended', 'unknown']
     const others: Session[] = [...states.map((state) => chat(state, 'h', state)), { name: 'shell' }]
     expect(nextWaiting(others, projects)).toEqual({ count: 0, name: null })
   })
@@ -53,6 +55,23 @@ describe('nextWaiting', () => {
 
   test('the only waiting chat has no next one', () => {
     expect(nextWaiting([chat('only', 'h', 'permission')], projects, 'only')).toEqual({ count: 0, name: null })
+  })
+})
+
+describe('signals', () => {
+  test('state, need and working follow the shared signal for every row', () => {
+    for (const { label, claude } of rows as unknown as { label: string; claude: NonNullable<Session['claude']> }[]) {
+      const sig = SHARED_CHAT.signalOf(claude)
+      expect([label, signalFor(claude).id]).toEqual([label, sig.id])
+      expect([label, stateOf(claude).word]).toEqual([label, sig.long])
+      expect([label, needOf(claude) !== null]).toEqual([label, sig.counts])
+      expect([label, isWorking({ name: label, claude })]).toEqual([label, ['working', 'quiet', 'background'].includes(sig.id)])
+    }
+  })
+
+  test('the waiting count is the you count of the rollup', () => {
+    const list = (rows as unknown as { claude: NonNullable<Session['claude']> }[]).map(({ claude }, i): Session => ({ name: `c${i}`, project: 'h', claude }))
+    expect(nextWaiting(list, projects).count).toBe(SHARED_CHAT.rollupOf(list.map((one) => one.claude!)).you)
   })
 })
 

@@ -1,4 +1,5 @@
 import type { ChatState, ClaudeInfo, ClaudeState, Project, Session } from '../core/contract'
+import SHARED_CHAT from '../core/shared-chat.cjs'
 import { stateColor } from './rows/tokens'
 
 const fallbackKeys: Record<ClaudeState, string> = {
@@ -18,24 +19,27 @@ const counted = (count: number, word: string) => `${count} ${word}${count === 1 
 const statusKey = ({ state, status, ask }: ClaudeInfo) =>
   status?.key ?? (state === 'permission' && ask?.kind === 'question' ? 'question' : fallbackKeys[state]) ?? 'unknown'
 
+export type Signal = ReturnType<typeof SHARED_CHAT.signalOf>
+
+export const toneTint: Record<Signal['tone'], string> = {
+  perm: stateColor.permission,
+  err: stateColor.error,
+  limit: stateColor.limit,
+  need: stateColor.needsYou,
+  done: stateColor.done,
+  work: stateColor.working,
+  wait: stateColor.wait,
+  bg: stateColor.background,
+  idle: stateColor.idle,
+}
+
+export const keyed = (claude: ClaudeInfo) => ({ ...claude, status: { ...claude.status, key: statusKey(claude), since: claude.status?.since ?? claude.since } })
+
+export const signalFor = (claude: ClaudeInfo): Signal => SHARED_CHAT.signalOf(keyed(claude))
+
 export function stateOf(claude: ClaudeInfo): { word: string; tint: string } {
-  const { status } = claude
-  const looks: Record<string, [string, string]> = {
-    permission: ['Allow', stateColor.permission],
-    question: ['Answer', stateColor.needsYou],
-    limit: ['Limit', stateColor.limit],
-    error: ['Failed', stateColor.error],
-    working: ['Working', stateColor.working],
-    agents: [counted(status?.agents ?? 1, 'agent'), stateColor.background],
-    command: [(status?.commands ?? 1) > 1 ? `${status?.commands} commands` : 'Command', stateColor.background],
-    waiting: [status?.queued ? 'Queued' : 'Waiting', stateColor.wait],
-    stopped: ['Stopped', stateColor.stopped],
-    done: ['Done', stateColor.done],
-    idle: ['Idle', stateColor.idle],
-    ended: ['Ended', stateColor.idle],
-  }
-  const [word, tint] = looks[statusKey(claude)] ?? ['—', stateColor.idle]
-  return { word, tint }
+  const { long, tone } = signalFor(claude)
+  return { word: long, tint: toneTint[tone] }
 }
 
 export function unfinished(claude: ClaudeInfo | null | undefined, { working, outbox, queued }: Pick<ChatState, 'working' | 'outbox' | 'queued'>): string | null {
@@ -74,17 +78,15 @@ export function listOrder(sessions: Session[], projects: Project[]): Session[] {
 }
 
 export function needOf(claude: ClaudeInfo): { word: string; tint: string } | null {
-  const state = stateOf(claude)
-  if (state.tint === stateColor.permission || state.tint === stateColor.needsYou) return state
-  return claude.status?.needs ? { word: 'Needs you', tint: stateColor.permission } : null
+  const { counts, long, tone } = signalFor(claude)
+  return counts ? { word: long, tint: toneTint[tone] } : null
 }
 
 export const needsYou = (claude: ClaudeInfo) => needOf(claude) !== null
 
-export const isWorking = (session: Session) => {
-  const { tint } = stateOf(session.claude!)
-  return tint === stateColor.working || tint === stateColor.background
-}
+const MACHINE = ['working', 'quiet', 'background']
+
+export const isWorking = (session: Session) => MACHINE.includes(signalFor(session.claude!).id)
 
 export function nextWaiting(sessions: Session[], projects: Project[], except?: string): { count: number; name: string | null } {
   const ordered = listOrder(sessions, projects)

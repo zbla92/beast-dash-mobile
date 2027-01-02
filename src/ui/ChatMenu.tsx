@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BDChrome } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { ScrollView, ScrollViewContent, Text, View } from 'nitro-ui-renderer'
-import type { Api } from '../core/api'
+import type { Api, Reply } from '../core/api'
 import { ctxText, sendSlash, slashOff } from '../core/context'
 import type { ChatState, Link, PlanSummary, Ports, Project, Server, Session, Turn } from '../core/contract'
 import { codexChoices, currentChoice, modelName, MODELS, switchModel, type ModelChoice } from '../core/model'
@@ -11,9 +11,9 @@ import type { Write, WriteResult } from '../core/outbox'
 import type { Report } from '../core/report'
 import SHARED_CHAT from '../core/shared-chat.cjs'
 import { chatName } from './Chats'
+import { keyed, signalFor, unfinished } from './next'
 import { isLit } from './chatChrome'
 import { Avatar, Field, Group, GroupRow, LinkState, PillButton, useCopied } from './kit'
-import { unfinished } from './next'
 import { ReportAnswer } from './ReportAnswer'
 import { openLink } from './rows/actions'
 import { color, space, type } from './theme'
@@ -32,7 +32,7 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
   report: (report: Report) => Promise<void>
   demo: boolean
   codex?: boolean
-  api: () => Pick<Api, 'codexModels' | 'chatNew'>
+  api: () => Pick<Api, 'codexModels' | 'chatNew' | 'claudeHandled' | 'claudeUnread'>
   ports: Pick<Ports, 'newId' | 'now'>
   working: ChatState['working']
   outbox: ChatState['outbox']
@@ -67,6 +67,9 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
   const chosen = currentChoice(model, choices ?? [])
   const project = projects.find((p) => p.id === session.project)
   const { title } = chatName(session, projects)
+  const sig = session.claude ? signalFor(session.claude) : null
+  const unanswerable = !!sig && (sig.id === 'question' || sig.id === 'failed') && !sig.fill && session.claude!.status?.open !== undefined
+  const unreadable = !!session.claude && (session.claude.state === 'needs-you' || session.claude.state === 'error') && keyed(session.claude).status.key === 'idle'
   const dot = <Text {...type.caption} color={color.muted} numberOfLines={1} iosRenderer="core-text">·</Text>
 
   useEffect(() => {
@@ -82,7 +85,7 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
     }
   }, [codex, account, picking, codexModels])
 
-  const run = <R extends WriteResult | Created>(work: () => Promise<R>, done: (result: Extract<R, { ok: true }>) => void) => {
+  const run = <R extends WriteResult | Created | Reply<unknown>>(work: () => Promise<R>, done: (result: Extract<R, { ok: true }>) => void) => {
     if (busy) return
     setBusy(true)
     setError(null)
@@ -264,6 +267,8 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
                 {plan && <GroupRow label="Plan" icon="plan" value={`${plan.done}/${plan.total}`} chevron onPress={onPlan} />}
                 {!plan && onMakePlan && <GroupRow label="Make a plan" icon="plan" chevron onPress={() => setPlanning(true)} />}
                 <GroupRow label="Rename" icon="pencil" chevron onPress={() => setRenaming(true)} />
+                {unreadable && <GroupRow label="Mark unread" icon="alert" disabled={busy} onPress={() => run(() => api().claudeUnread(session.name), onClose)} />}
+                {unanswerable && <GroupRow label="No reply needed" icon="check" disabled={busy} onPress={() => run(() => api().claudeHandled(session.name), onClose)} />}
                 {REASKS.map((one) => <GroupRow key={one.id} label={`${one.label} answer`} icon="refresh" disabled={answer === null} onPress={() => reask(one.id)} />)}
                 <GroupRow
                   label="Copy last answer"

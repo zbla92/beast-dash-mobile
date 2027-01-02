@@ -7,7 +7,7 @@ import {
   Avatar, Banner, BottomFade, DemoMark, Field, Float, Group, GroupRow, Icon, IconButton, LiveCapsule, NextCapsule, PillButton, SectionLabel,
   Tag, TitleCapsule, TOP_INSET, TopItems,
 } from '../../src/ui/kit'
-import { color, space, stateColor, TOUCH, type } from '../../src/ui/theme'
+import { color, space, TOUCH, type } from '../../src/ui/theme'
 
 const HOLD = 20000
 const names = Object.keys(icons) as IconName[]
@@ -41,8 +41,8 @@ const showcase = (
         <PillButton title="Send" kind="primary" size={44} busy="Sending…" onPress={nothing} />
       </View>
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Avatar project={project} size={36} state={{ word: 'working', tint: stateColor.working }} live />
-        <Avatar project={project} size={32} state={{ word: 'permission', tint: stateColor.permission }} live />
+        <Avatar project={project} size={36} live />
+        <Avatar project={project} size={32} live />
         <Avatar project={project} size={28} live={false} />
         <Tag word="needs you" color={color.amber} />
         <Tag word="permission" color={color.orange} />

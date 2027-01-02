@@ -9,7 +9,7 @@ import type { Updates } from '../core/updates'
 import type { Write } from '../core/outbox'
 import type { Plans as PlanStore } from '../core/plans'
 import { isLit } from './chatChrome'
-import { Chats, useWhileShown } from './Chats'
+import { Chats, OFFLINE, useWhileShown } from './Chats'
 import { Downloads } from './Downloads'
 import { Appear, BottomFade, DemoMark, Float, Icon, IconButton, LiveCapsule, NextCapsule, TopItems } from './kit'
 import type { IconName } from './icons'
@@ -78,7 +78,7 @@ function UndoBar({ words, id, width, onUndo }: { words: string; id: string; widt
   )
 }
 
-export function Home({ connection, plans, kv, news, updates, server, api, write, onOpen, onNewChat, onFolder, onFile, onSettings, onNews, onUpdates, onPlan, onSignIn, onBackTo, onLeaveDemo }: {
+export function Home({ connection, plans, kv, news, updates, server, api, write, onOpen, onGlance, onNewChat, onFolder, onFile, onSettings, onNews, onUpdates, onPlan, onSignIn, onBackTo, onLeaveDemo }: {
   connection: Connection
   plans: PlanStore
   kv: KeyValue
@@ -88,6 +88,7 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
   api: Pick<Api, 'tree'>
   write: Write
   onOpen: (name: string) => void
+  onGlance: (name: string) => void
   onNewChat: () => void
   onFolder: (path: string) => void
   onFile: (path: string) => void
@@ -140,15 +141,15 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
   }, [tab])
 
   const waiting = nextWaiting(sessions, projects ?? [])
-  const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) ? waiting.count : 0, downloads: 0 }
+  const counts: Record<HomeTab, number> = { overview: 0, chats: isLit(link) || link === 'offline' ? waiting.count : 0, downloads: 0 }
 
   const content: Record<HomeTab, () => ReactNode> = {
     overview: () => (
       <OverviewShown.Provider value={focused && tab === 'overview'}>
-        <Overview connection={connection} plans={plans} server={server} onOpen={onOpen} onPlan={onPlan} onArchived={(title, id) => setArchived({ words: `Archived ${title}`, id })} onSignIn={onSignIn} onAllChats={() => show('chats')} />
+        <Overview connection={connection} plans={plans} server={server} onOpen={onOpen} onGlance={onGlance} onPlan={onPlan} onArchived={(title, id) => setArchived({ words: `Archived ${title}`, id })} onSignIn={onSignIn} onAllChats={() => show('chats')} />
       </OverviewShown.Provider>
     ),
-    chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} plans={plans} server={server} write={write} onOpen={onOpen} />,
+    chats: () => <Chats shown={focused && tab === 'chats'} connection={connection} plans={plans} server={server} write={write} onOpen={onOpen} onGlance={onGlance} />,
     downloads: () => <Downloads path="" shown={focused && tab === 'downloads'} connection={connection} api={api} onFolder={onFolder} onFile={onFile} />,
   }
 
@@ -167,14 +168,16 @@ export function Home({ connection, plans, kv, news, updates, server, api, write,
       <TopItems>
         {onLeaveDemo ? <DemoMark short={tight} onLeave={onLeaveDemo} /> : <LiveCapsule link={link} savedAt={savedAt} slow={slow} short={tight} mark />}
         <View layout={{ flex: 1 }} />
-        <NextCapsule
-          count={counts.chats}
-          word={tight || slow || onLeaveDemo ? undefined : 'waiting'}
-          onPress={() => {
-            BDChrome.haptic('light')
-            if (waiting.name !== null) onOpen(waiting.name)
-          }}
-        />
+        <View style={{ opacity: link === 'offline' ? OFFLINE : 1 }}>
+          <NextCapsule
+            count={counts.chats}
+            word={tight || slow || onLeaveDemo ? undefined : counts.chats === 1 ? 'needs you' : 'need you'}
+            onPress={() => {
+              BDChrome.haptic('light')
+              if (waiting.name !== null) onOpen(waiting.name)
+            }}
+          />
+        </View>
         <IconButton icon="sliders" label="Settings" onPress={onSettings} />
       </TopItems>
       <BottomFade />

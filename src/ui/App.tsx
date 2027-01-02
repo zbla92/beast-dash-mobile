@@ -49,6 +49,7 @@ import { ChatScreen } from './ChatScreen'
 import { Connect, PairingUnreadable, PairQuestion } from './Connect'
 import { Downloads } from './Downloads'
 import { FileScreen } from './FileScreen'
+import { Glance } from './Glance'
 import { Home } from './Home'
 import { KeyboardInset } from './KeyboardInset'
 import type { IconName } from './icons'
@@ -77,6 +78,7 @@ export type Routes = {
   Chats: undefined
   Chat: { name: string }
   Menu: { name: string }
+  Glance: { name: string; header?: boolean }
   Side: { name: string }
   NewChat: undefined
   Settings: undefined
@@ -304,6 +306,7 @@ function ChatRoute({ store, server, device, onLeaveDemo, name }: Screen & { name
       onTitle={(title) => navigation.setOptions({ title })}
       onBack={navigation.goBack}
       onMenu={() => navigation.navigate('Menu', { name })}
+      onGlance={() => navigation.navigate('Glance', { name, header: true })}
       onNext={(next) => navigation.replace('Chat', { name: next })}
       onQuestions={(id) => navigation.navigate('Questions', { id, chat: name })}
       onLeaveDemo={onLeaveDemo}
@@ -404,6 +407,13 @@ function MenuRoute({ store, server, device, onLeaveDemo, name }: Screen & { name
       />
     </View>
   )
+}
+
+function GlanceRoute({ store, server, name, header }: Screen & Routes['Glance']) {
+  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const [api] = useState(() => createApi(store.ports, server))
+  const [calls] = useState(() => () => api)
+  return <Glance name={name} header={header} connection={store.connection} api={calls} onOpen={() => navigation.replace('Chat', { name })} onClose={navigation.goBack} />
 }
 
 function FileRoute({ store, server, device, path, line }: Screen & FileTarget) {
@@ -596,6 +606,7 @@ function ChatsRoute({ store, server, onLeaveDemo, news, updates }: Screen & { ne
       api={api}
       write={store.write}
       onOpen={(name) => navigation.navigate('Chat', { name })}
+      onGlance={(name) => navigation.navigate('Glance', { name })}
       onNewChat={() => navigation.navigate('NewChat')}
       onFolder={(path) => navigation.navigate('Downloads', { path })}
       onFile={(path) => navigation.navigate('File', { path })}
@@ -921,6 +932,9 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
               </Stack.Screen>
               <Stack.Screen name="Menu" options={{ presentation: 'modal', sheetAllowedDetents: [0.8, 1], sheetGrabberVisible: true, sheetCornerRadius: radius.sheet }}>
                 {({ route }) => <MenuRoute {...screen} name={route.params.name} />}
+              </Stack.Screen>
+              <Stack.Screen name="Glance" options={{ presentation: 'modal', sheetAllowedDetents: [0.55, 1], sheetGrabberVisible: true, sheetCornerRadius: radius.sheet }}>
+                {({ route }) => <GlanceRoute {...screen} {...route.params} />}
               </Stack.Screen>
               <Stack.Screen name="Side" options={{ presentation: 'modal', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true, sheetCornerRadius: radius.sheet }}>
                 {({ route }) => <SideRoute key={route.params.name} {...screen} name={route.params.name} />}

@@ -239,6 +239,7 @@ describe('a chat row', () => {
       savedAt: null,
       now: 0,
       open: () => {},
+      glance: () => {},
       first: i === 0,
       last: i === states.length - 1,
     }),

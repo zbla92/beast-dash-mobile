@@ -128,6 +128,7 @@ function Sheet({ store, inputRef, navigation }: {
                 onTitle={() => {}}
                 onBack={() => {}}
                 onMenu={() => {}}
+                onGlance={() => {}}
                 onNext={() => {}}
                 onQuestions={() => {}}
                 side={{ sides: store.sides, chatOf: (name) => store.chatOf(name, server).chat, open: () => navigation.navigate('Side') }}

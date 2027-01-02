@@ -11,6 +11,7 @@ export const RELEASES: [Release, ...Release[]] = [
     build: 27010204,
     date: '2 January 2027',
     items: [
+      { title: 'One mark for what every chat is doing', text: 'Each chat in the list shows one mark: it needs you, failed, asks a question, is done, or works, with three moving dots. Tap the mark to see what it is doing without opening it.' },
       { title: 'Limit bars are round at the end', text: 'The faint part of a limit bar, which shows where you will be at the reset, now ends round like the rest of the bar.' },
       { title: 'Deleting files on the Mac is a yes or a no', text: 'The card that asks before files are deleted on your Mac now shows which files and has only Allow and Decline. Before, it asked for a value.' },
       { title: 'A chat that works but needs you says so', text: 'In the lists of chats it has a Needs you tag and still says Working. The notification now starts with what the chat needs.' },

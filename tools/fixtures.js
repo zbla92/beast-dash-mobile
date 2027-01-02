@@ -534,6 +534,11 @@ const WRITES = {
     setClaude(b.session, { seenAt: Date.now(), unseen: false });
     return [200, { ok: true, seenAt: claudeOf(b.session).seenAt }];
   },
+  'claude-handled'(b) {
+    if (!files[b.session]) return [404, { ok: false, error: 'unknown chat' }];
+    setClaude(b.session, { unseen: false });
+    return [200, { ok: true, handledAt: Date.now() }];
+  },
   'claude-long-dismiss'(b) {
     if (!files[b.session]) return [404, { ok: false, error: 'unknown chat' }];
     setClaude(b.session, { long: undefined });
@@ -664,6 +669,7 @@ function get(url) {
   if (route === 'transcript') return [200, transcript(name, q)];
   if (route === 'transcript-past') return [200, older(name, q)];
   if (route === 'transcript-tool') return tool(q);
+  if (route === 'glance') return files[name] ? [200, { now: 'Running the tests', nowAt: Date.now(), steps: ['Read cart.ts', 'Edit cart.ts'], turnAt: START, agents: [], commands: [{ what: 'npm run watch', at: START }], servers: [{ what: 'vite', port: 5173 }] }] : [404, { error: 'unknown chat' }];
   return [200, EMPTY[route] || {}];
 }
 

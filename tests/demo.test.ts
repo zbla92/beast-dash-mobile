@@ -10,6 +10,7 @@ import { createOutbox, createWrite, type WriteOutcome } from '../src/core/outbox
 import { applyOps } from '../src/core/patch';
 import { answersMessage } from '../src/core/plans';
 import { rowsOf } from '../src/core/rows';
+import SHARED_CHAT from '../src/core/shared-chat.cjs';
 import { accountCards, signInCard } from '../src/core/signin';
 import { SseParser } from '../src/core/sse';
 
@@ -18,11 +19,14 @@ const QUESTION = 'claude-photo-sorter';
 const WORKING = 'claude-weather-cli';
 const LONG = 'claude-recipe-box';
 const IDLE = 'claude-blog-theme';
+const OTHERS = ['claude-blog-build', 'claude-photo-export', 'claude-recipe-import', 'claude-todo-search', 'claude-weather-docs'];
 
 const network = spyOn(globalThis, 'fetch').mockImplementation((() => {
   throw new Error('The demo used the network');
 }) as unknown as typeof fetch);
 afterAll(() => network.mockRestore());
+
+const KEYS: Record<string, string> = { working: 'working', permission: 'permission', 'needs-you': 'done', error: 'error', limit: 'limit', idle: 'idle' };
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise<void>(resolve => setImmediate(resolve));
@@ -118,12 +122,25 @@ const jobOf = (outcome: WriteOutcome) => {
 };
 const turnsOf = async (api: ReturnType<typeof world>['api'], name: string) => dataOf(await api.transcript(name, { n: 200 })).turns!;
 
+describe('signals', () => {
+  test('one chat for every signal, and a glance for the working one', async () => {
+    const { api, demo } = world();
+    const state = await stateOf(demo);
+    const shown = state.runtime.sessions.map(session => SHARED_CHAT.signalOf({ ...session.claude!, status: { ...session.claude!.status, key: session.claude!.status?.key ?? KEYS[session.claude!.state] } }).id);
+    expect([...new Set(shown)].sort()).toEqual([...SHARED_CHAT.SIGNALS].sort());
+    const glance = dataOf(await api.glance(WORKING));
+    expect(glance.commands.map(command => command.what)).toEqual(['Run the tests in watch mode']);
+    await api.claudeHandled('claude-todo-search');
+    expect(claudeOf(await stateOf(demo), 'claude-todo-search')).toMatchObject({ state: 'idle', needsYou: false });
+  });
+});
+
 describe('every route', () => {
   test('answers in the server shape', async () => {
     const { api, demo } = world();
     const state = await stateOf(demo);
     expect(state.seq).toBeNumber();
-    expect(state.runtime.sessions.map(session => session.name).sort()).toEqual([IDLE, QUESTION, LONG, PERMISSION, WORKING].sort());
+    expect(state.runtime.sessions.map(session => session.name).sort()).toEqual([IDLE, QUESTION, LONG, PERMISSION, WORKING, ...OTHERS].sort());
     expect(state.runtime.sessions.every(session => session.claude?.mode === 'chat' && session.claude.label)).toBe(true);
     expect(claudeOf(state, PERMISSION).state).toBe('permission');
     expect(claudeOf(state, QUESTION).ask?.kind).toBe('question');

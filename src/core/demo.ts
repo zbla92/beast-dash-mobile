@@ -206,7 +206,7 @@ export function createDemo(base: DemoBase): Demo {
     const run: Run = { id: nextId('answer'), startedAt: since, steps: [], ops: [], tasks: [], cancel: NOT_STARTED };
     room.run = run;
     room.revision++;
-    update(room, { state: 'working', since, needsYou: false, unseen: false, ask: null, interrupted: false });
+    update(room, { state: 'working', since, needsYou: false, unseen: false, ask: null, interrupted: false, status: undefined, limitText: null });
     emit(room, { ev: 'state', state: 'working', since });
     return run;
   };
@@ -307,7 +307,7 @@ export function createDemo(base: DemoBase): Demo {
     });
     emit(room, { ev: 'state', state: 'idle', since: now });
     const unseen = !interrupted;
-    update(room, { state: 'needs-you', since: now, needsYou: unseen, unseen, doneAt: now, ask: null, interrupted });
+    update(room, { state: 'needs-you', since: now, needsYou: unseen, unseen, doneAt: now, ask: null, interrupted, status: undefined });
     later(NEXT_MS, () => takeNext(room));
   };
 
@@ -345,7 +345,7 @@ export function createDemo(base: DemoBase): Demo {
     const room = addRoom(seed.name, seed.project, `${DEV_ROOT}/${seed.project}`, seed.label, historyOf(seed, startedAt, stepsOf));
     const since = startedAt - seed.minutesAgo * 60_000;
     if (!seed.run) {
-      update(room, { state: seed.unseen ? 'needs-you' : 'idle', lastEventAt: since, needsYou: !!seed.unseen, unseen: !!seed.unseen });
+      update(room, { state: seed.unseen ? 'needs-you' : 'idle', since, lastEventAt: since, needsYou: !!seed.unseen, unseen: !!seed.unseen, ...seed.claude });
       return;
     }
     const tasks = (seed.run.tasks ?? []).map(task => ({ ...task, startedAt: since }));
@@ -357,6 +357,8 @@ export function createDemo(base: DemoBase): Demo {
       const request: PendingRequest = { ...ask.request, rid: `${seed.name}-request`, at: since };
       Object.assign(room, { ask, pending: [request] });
       update(room, { state: 'permission', since, lastEventAt: since, needsYou: true, ask: request });
+    } else if (seed.quiet) {
+      update(room, { state: 'working', since, lastEventAt: since, status: { key: 'working', since, agents: 0, commands: 0, quietSince: since } });
     } else {
       queueBeats(room, run, seed.run.then);
       update(room, { state: 'working', since, lastEventAt: since });
@@ -621,6 +623,12 @@ export function createDemo(base: DemoBase): Demo {
     },
     tree: () => [200, { path: '', entries: [] }],
     'locate-file': () => [404, { error: 'The demo has no files to show' }],
+    glance: name => {
+      if (!rooms.has(name)) return [404, { error: 'no such chat' }];
+      const run = rooms.get(name)!.run;
+      const done = run ? toolsOf(run.steps).map(step => step.what ?? step.name) : [];
+      return [200, { now: done.at(-1) ?? null, nowAt: run?.startedAt ?? null, steps: done.slice(-4, -1), turnAt: run?.startedAt ?? null, agents: [], commands: run?.tasks.map(task => ({ what: task.description, at: task.startedAt })) ?? [], servers: [] }];
+    },
   };
 
   const writes: Record<string, (body: Body, query: URLSearchParams, size: number) => Reply> = {
@@ -740,6 +748,16 @@ export function createDemo(base: DemoBase): Demo {
       if (room) update(room, { unseen: false, seenAt });
       return [200, { ok: true, seenAt: room ? seenAt : 0 }];
     },
+    'claude-handled': body => {
+      const room = rooms.get(String(body.session));
+      if (room) update(room, { state: 'idle', needsYou: false, unseen: false, status: undefined });
+      return [200, { ok: true, handledAt: base.now() }];
+    },
+    'claude-unread': body =>
+      inChat(body, room => {
+        update(room, { state: 'needs-you', needsYou: true, unseen: true });
+        return [200, { ok: true }];
+      }),
     'claude-label': body =>
       inChat(body, room => {
         const label = String(body.label ?? '').trim();

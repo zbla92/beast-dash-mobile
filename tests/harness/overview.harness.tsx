@@ -88,6 +88,7 @@ const itemsNow = (plansOpen = false) =>
     showLimitsOf: nothing,
     now: Date.now(),
     open: nothing,
+    glance: nothing,
     openPlan: nothing,
     swiped: null,
     removals: new Map(),
@@ -131,7 +132,7 @@ const nextStats = () =>
 const overview = (seen: Connection, shown: boolean) => (
   <View style={{ background: color.bg }} layout={{ flex: 1 }}>
     <OverviewShown.Provider value={shown}>
-      <Overview connection={seen} plans={plans} server={server} onOpen={nothing} onPlan={nothing} onArchived={nothing} onSignIn={nothing} onAllChats={nothing} />
+      <Overview connection={seen} plans={plans} server={server} onOpen={nothing} onGlance={nothing} onPlan={nothing} onArchived={nothing} onSignIn={nothing} onAllChats={nothing} />
     </OverviewShown.Provider>
   </View>
 )

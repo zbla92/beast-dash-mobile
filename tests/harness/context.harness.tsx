@@ -20,7 +20,7 @@ const turn: Turn = {
 }
 
 const menu = (state: 'idle' | 'working', write = fn(() => Promise.resolve({ kind: 'ok' as const, reply: { ok: true } })), codex = false, outbox: OutboxItem[] = [], onHere: (name: string) => void = () => {}, chatNew = fn(async () => ({ ok: true, data: { ok: true, name: 'claude-new' } }))) => (
-  <ChatMenu server={server} session={session(state)} turns={[turn]} link="live" write={write} copy={() => {}} report={async () => {}} demo codex={codex} api={() => ({ codexModels: () => Promise.reject(new Error('no models')), chatNew: chatNew as never })} ports={{ newId: () => 'id-1', now: Date.now }} working={state === 'working'} outbox={outbox} queued={[]} onClose={() => {}} onKilled={() => {}} onHere={onHere} onReask={() => {}} />
+  <ChatMenu server={server} session={session(state)} turns={[turn]} link="live" write={write} copy={() => {}} report={async () => {}} demo codex={codex} api={() => ({ codexModels: () => Promise.reject(new Error('no models')), chatNew: chatNew as never, claudeHandled: () => Promise.reject(new Error('no writes')), claudeUnread: () => Promise.reject(new Error('no writes')) })} ports={{ newId: () => 'id-1', now: Date.now }} working={state === 'working'} outbox={outbox} queued={[]} onClose={() => {}} onKilled={() => {}} onHere={onHere} onReask={() => {}} />
 )
 
 describe('context', () => {
