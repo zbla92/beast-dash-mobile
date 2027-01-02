@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010203,
+    date: '2 January 2027',
+    items: [
+      { title: 'Buttons on Android take a slower press', text: 'A press that lasted a little longer, or where the thumb slid a bit, did nothing. Now it counts, also on Restart now.' },
+    ],
+  },
+  {
     build: 27010202,
     date: '2 January 2027',
     items: [
